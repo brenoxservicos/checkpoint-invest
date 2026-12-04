@@ -507,21 +507,6 @@
       line-height: 1.4;
     }
 
-    .news-impact-tag {
-      margin-top: 6px;
-      padding: 5px 8px;
-      border-radius: 6px;
-      background: var(--primary-soft);
-      color: var(--primary-text);
-      font-size: 11px;
-      font-weight: 600;
-    }
-
-    .news-impact-tag.negative {
-      background: var(--danger-soft);
-      color: var(--danger);
-    }
-
     .alert-box {
       background: var(--warn-soft);
       border: 1px solid rgba(217, 119, 6, 0.3);
@@ -710,12 +695,6 @@
       line-height: 1.4;
     }
 
-    .help-box a {
-      color: var(--primary);
-      font-weight: 700;
-      text-decoration: underline;
-    }
-
     .modal {
       position: fixed;
       inset: 0;
@@ -822,7 +801,7 @@
         </div>
 
         <div class="context-banner" id="acoesContextBanner">
-          Exibindo os ativos da B3 avaliados pelo motor /api/radar.
+          Exibindo os ativos da B3 ranqueados pelo motor /api/radar.
         </div>
 
         <div id="acoesList"></div>
@@ -832,12 +811,25 @@
     <section id="tab-fundos" class="hidden">
       <div class="card">
         <div class="section-header">
-          <h2 class="section-title">🏢 Top 10 Fundos Recomendados</h2>
-          <p class="section-sub">Seleção diária avaliada por P/VP, Valor Patrimonial, rendimento no ano (YTD) e dividendos pagos.</p>
+          <h2 class="section-title">🏢 Top 10 Fundos Recomendados (FIIs)</h2>
+          <p class="section-sub">Triagem ao vivo na B3 cruzando cotação atual, P/VP patrimonial, Dividend Yield 12m e notícias do IFIX (/api/radar).</p>
         </div>
 
-        <div class="context-banner">
-          ℹ️ Diferente das ações, fundos imobiliários e multimercados oscilam de forma gradual ao longo dos meses, focando em previsibilidade e renda recorrente.
+        <div class="engine-bar">
+          <div style="display:flex; flex-direction:column; gap:4px; flex:1; min-width:170px;">
+            <span id="fiiSyncStatus">🏢 Carregando FIIs da B3...</span>
+            <span class="engine-badge" id="fiiEngineBadge" style="width:fit-content;">⚡ Conectando /api/radar</span>
+          </div>
+          <button type="button" class="audit-pill-btn" id="openFiiNewsBtn">📰 Notícias FIIs</button>
+        </div>
+
+        <div class="filter-row">
+          <button class="fii-filter-btn filter-btn active" data-fiifilter="ALL">🏢 Todos FIIs (Top 10)</button>
+          <button class="fii-filter-btn filter-btn" data-fiifilter="DISCOUNT">🏷️ P/VP Abaixo de 1,00</button>
+        </div>
+
+        <div class="context-banner" id="fiiContextBanner">
+          ℹ️ Exibindo os 10 fundos imobiliários ranqueados ao vivo pelo motor /api/radar.
         </div>
 
         <div id="fundosList"></div>
@@ -911,12 +903,12 @@
 
         <div class="asset-card" style="margin-top:14px;">
           <div class="ticker-name">📊 Como funciona o Score B3 no /api/radar</div>
-          <p class="reason-text" style="margin-top:4px;">O endpoint /api/radar consulta os ativos na brapi.dev, calcula RSI(14) e médias móveis (20 e 50 períodos) no servidor e cruza com manchetes filtradas via Gemini quando a chave está configurada na Vercel.</p>
+          <p class="reason-text" style="margin-top:4px;">O endpoint /api/radar consulta os ativos na brapi.dev, calcula indicadores técnicos e P/VP no servidor e cruza com manchetes filtradas via Gemini quando a chave está configurada na Vercel.</p>
         </div>
 
         <div class="asset-card">
           <div class="ticker-name">🏢 P/VP e Valor Patrimonial nos Fundos</div>
-          <p class="reason-text" style="margin-top:4px;">O P/VP divide o preço atual da cota pelo Valor Patrimonial real do fundo. Valores abaixo de 1,00 indicam desconto patrimonial; valores próximos de 1,00 mostram preço justo alinhado aos ativos.</p>
+          <p class="reason-text" style="margin-top:4px;">O P/VP divide o preço atual da cota pelo Valor Patrimonial do fundo. Valores abaixo de 1,00 indicam desconto patrimonial; valores próximos de 1,00 mostram preço justo alinhado aos ativos.</p>
         </div>
 
         <div class="asset-card">
@@ -1018,29 +1010,26 @@
       { symbol: 'MGLU3', name: 'Magazine Luiza ON', price: 9.92, changePct: -1.20, rsi14: 44, sma20: 10.15, sma50: 10.40, finalScore: 72, verdict: 'Atenção Gráfica', summary: 'RSI(14) em 44; monitorar reação próxima à média de 20 períodos.' }
     ];
 
-    const FUNDS_DB = [
-      { ticker: 'HGLG11', type: 'Logística', vp: 'R$ 156,40', pvp: '0,97', ytd: '+9,8%', dy: '8,6% a.a.', reason: 'Galpões logísticos AAA com baixa vacância e negociado com leve desconto patrimonial.' },
-      { ticker: 'KNCR11', type: 'Papel (CDI)', vp: 'R$ 101,20', pvp: '1,01', ytd: '+11,4%', dy: '11,2% a.a.', reason: 'Carteira pulverizada em CRIs indexados ao CDI com excelente proteção contra juros altos.' },
-      { ticker: 'MXRF11', type: 'Híbrido / Papel', vp: 'R$ 9,78', pvp: '0,99', ytd: '+10,6%', dy: '11,8% a.a.', reason: 'Alta liquidez na B3, cota acessível e dividendos mensais regulares isentos de IR.' },
-      { ticker: 'XPML11', type: 'Shoppings', vp: 'R$ 114,50', pvp: '0,93', ytd: '+8,9%', dy: '9,4% a.a.', reason: 'Portfólio dominante em shoppings líderes com vendas por m² em crescimento.' },
-      { ticker: 'BTLG11', type: 'Logística', vp: 'R$ 103,80', pvp: '0,95', ytd: '+9,5%', dy: '9,1% a.a.', reason: 'Forte exposição ao raio 30km de São Paulo e contratos atípicos de longo prazo.' },
-      { ticker: 'KNIP11', type: 'Papel (IPCA)', vp: 'R$ 94,60', pvp: '0,96', ytd: '+10,1%', dy: '10,4% a.a.', reason: 'Proteção real contra inflação (IPCA+) com devedores de baixo risco de crédito.' },
-      { ticker: 'VISC11', type: 'Shoppings', vp: 'R$ 124,10', pvp: '0,89', ytd: '+8,2%', dy: '9,6% a.a.', reason: 'Desconto relevante sobre o valor patrimonial (P/VP 0,89) com diversificação nacional.' },
-      { ticker: 'HGRU11', type: 'Renda Urbana', vp: 'R$ 126,90', pvp: '0,96', ytd: '+10,3%', dy: '9,3% a.a.', reason: 'Imóveis de varejo essencial e educacional com contratos atípicos e baixa inadimplência.' },
-      { ticker: 'CPTS11', type: 'Papel / FOF', vp: 'R$ 8,92', pvp: '0,88', ytd: '+9,1%', dy: '10,9% a.a.', reason: 'Duplo desconto patrimonial e gestão ativa na reciclagem de títulos de crédito.' },
-      { ticker: 'XPLG11', type: 'Logística', vp: 'R$ 110,40', pvp: '0,92', ytd: '+8,7%', dy: '8,9% a.a.', reason: 'Contratos estáveis com grandes varejistas e preço descontado frente ao patrimônio.' }
+    const FUNDS_FALLBACK = [
+      { symbol: 'HGLG11', name: 'Pátria Logística FII', segment: 'Logística', price: 151.10, changePct: 0.35, vp: 155.80, pvp: 0.97, dy12m: 8.8, baseScore: 86, finalScore: 88, verdict: 'Desconto Patrimonial', summary: 'Galpões logísticos AAA com baixa vacância e negociado com leve desconto patrimonial.' },
+      { symbol: 'KNCR11', name: 'Kinea Rendimentos Imob.', segment: 'Papel (CDI)', price: 102.40, changePct: 0.22, vp: 101.40, pvp: 1.01, dy12m: 11.4, baseScore: 85, finalScore: 87, verdict: 'Preço Justo + Renda', summary: 'Carteira pulverizada em CRIs indexados ao CDI com excelente proteção contra juros altos.' },
+      { symbol: 'MXRF11', name: 'Maxi Renda FII', segment: 'Híbrido / Papel', price: 9.65, changePct: 0.10, vp: 9.75, pvp: 0.99, dy12m: 11.8, baseScore: 85, finalScore: 86, verdict: 'Preço Justo + Renda', summary: 'Alta liquidez na B3, cota acessível e dividendos mensais regulares isentos de IR.' }
     ];
 
     const state = {
       activeTab: 'acoes',
       stockFilter: 'ALL',
+      fiiFilter: 'ALL',
       timezone: localStorage.getItem('cp_tz') || 'auto',
       darkMode: localStorage.getItem('cp_dark') === '1',
       userProfile: localStorage.getItem('cp_profile') || '',
       livePrices: { BTC: 96500, ETH: 3420, SOL: 218, USDBRL: 5.75 },
       b3Assets: B3_FALLBACK_ASSETS,
+      b3Funds: FUNDS_FALLBACK,
       liveNews: FALLBACK_NEWS,
+      fiiNews: FALLBACK_NEWS,
       engineLabel: 'Aguardando /api/radar',
+      fiiEngineLabel: 'Aguardando /api/radar',
       modeLabel: 'B3',
       apiLive: false,
       lastSync: '--:--:--'
@@ -1178,15 +1167,21 @@
     async function fetchRadarBackend() {
       const syncStatus = document.getElementById('newsSyncStatus');
       const engineBadge = document.getElementById('aiEngineBadge');
+      const fiiSyncStatus = document.getElementById('fiiSyncStatus');
+      const fiiEngineBadge = document.getElementById('fiiEngineBadge');
       syncStatus.textContent = '📡 Consultando /api/radar...';
+      if (fiiSyncStatus) fiiSyncStatus.textContent = '📡 Consultando FIIs na B3...';
 
       try {
-        const res = await fetchWithTimeout('/api/radar', { cache: 'no-store' }, 8000);
+        const res = await fetchWithTimeout('/api/radar', { cache: 'no-store' }, 9500);
         if (!res.ok) throw new Error('radar_http_error');
         const data = await res.json();
 
         if (Array.isArray(data.assets) && data.assets.length > 0) {
           state.b3Assets = data.assets;
+        }
+        if (Array.isArray(data.funds) && data.funds.length > 0) {
+          state.b3Funds = data.funds;
         }
         if (Array.isArray(data.headlines) && data.headlines.length > 0) {
           state.liveNews = data.headlines.map(title => ({
@@ -1194,20 +1189,32 @@
             link: `https://www.google.com/search?q=${encodeURIComponent(title)}&tbm=nws`
           }));
         }
+        if (Array.isArray(data.fiiHeadlines) && data.fiiHeadlines.length > 0) {
+          state.fiiNews = data.fiiHeadlines.map(title => ({
+            title,
+            link: `https://www.google.com/search?q=${encodeURIComponent(title)}&tbm=nws`
+          }));
+        }
 
         state.engineLabel = data.engine || 'Motor B3';
+        state.fiiEngineLabel = data.fiiEngine || data.engine || 'Motor FIIs B3';
         state.modeLabel = data.mode || 'B3';
         state.lastSync = data.updatedAt ? new Date(data.updatedAt).toLocaleTimeString('pt-BR') : new Date().toLocaleTimeString('pt-BR');
 
         engineBadge.textContent = `⚡ ${state.engineLabel}`;
         syncStatus.textContent = `${state.modeLabel} • ${state.b3Assets.length} ativos • Sync ${state.lastSync}`;
+        if (fiiEngineBadge) fiiEngineBadge.textContent = `⚡ ${state.fiiEngineLabel}`;
+        if (fiiSyncStatus) fiiSyncStatus.textContent = `Base ${data.fiiCount || state.b3Funds.length} FIIs • Sync ${state.lastSync}`;
       } catch (_) {
         engineBadge.textContent = '⚡ Modo Local (Sem /api/radar)';
         syncStatus.textContent = `Fallback B3 • ${state.b3Assets.length} ativos`;
+        if (fiiEngineBadge) fiiEngineBadge.textContent = '⚡ Modo Local FIIs';
+        if (fiiSyncStatus) fiiSyncStatus.textContent = `Fallback FIIs • ${state.b3Funds.length} fundos`;
       }
 
       applyNewsToTickerAndUI();
       renderStocks();
+      renderFunds();
     }
 
     function fmtBRL(v) {
@@ -1293,38 +1300,96 @@
     });
 
     function renderFunds() {
-      document.getElementById('fundosList').innerHTML = FUNDS_DB.map((f, idx) => `
-        <div class="asset-card">
-          <div class="asset-top">
-            <div>
+      const banner = document.getElementById('fiiContextBanner');
+      let list = [...state.b3Funds].sort((a, b) => (b.finalScore || 75) - (a.finalScore || 75));
+
+      if (state.fiiFilter === 'DISCOUNT') {
+        list = list.filter(f => Number(f.pvp || 1) < 1.0);
+        if (banner) banner.textContent = '🏷️ Filtrando apenas FIIs negociados abaixo do Valor Patrimonial (P/VP < 1,00).';
+      } else {
+        if (banner) banner.textContent = '🏢 Exibindo os 10 fundos imobiliários ranqueados ao vivo pelo motor /api/radar.';
+      }
+
+      list = list.slice(0, 10);
+
+      document.getElementById('fundosList').innerHTML = list.map((f, idx) => {
+        const score = f.finalScore || 78;
+        const isPos = Number(f.changePct || 0) >= 0;
+        const pvpNum = Number(f.pvp || 1);
+        const pvpFmt = pvpNum.toFixed(2).replace('.', ',');
+        const dyFmt = Number(f.dy12m || 0).toFixed(1).replace('.', ',') + '% a.a.';
+        return `
+          <div class="asset-card">
+            <div class="asset-top">
               <div>
-                <span class="rank-badge">#${idx + 1}</span>
-                <span class="ticker-name">${f.ticker}</span>
-                <span style="font-size:11px; color:var(--text-muted); margin-left:4px;">• ${f.type}</span>
+                <div>
+                  <span class="rank-badge">#${idx + 1}</span>
+                  <span class="ticker-name">${f.symbol}</span>
+                  <span style="font-size:11px; color:var(--text-muted); margin-left:4px;">• ${f.segment || 'FII'}</span>
+                </div>
+                <div class="asset-fullname">${f.name} • ${f.verdict || 'Renda Recorrente'}</div>
               </div>
-              <div class="asset-fullname">Valor Patrimonial/Cota: <strong>${f.vp}</strong></div>
+              <div class="score-box">
+                <span class="score-pill">Score ${score}/100</span>
+                <div class="price-text">${fmtBRL(f.price)} <span class="${isPos ? 'val-green' : 'val-red'}" style="font-size:11px;">(${formatChangePct(f.changePct)})</span></div>
+              </div>
             </div>
-            <div class="score-box">
-              <span class="score-pill">P/VP ${f.pvp}</span>
+            <div class="metrics-grid">
+              <div>
+                <span class="metric-label">P/VP Ao Vivo</span>
+                <span class="metric-val ${pvpNum <= 1 ? 'val-green' : ''}">${pvpFmt}</span>
+              </div>
+              <div>
+                <span class="metric-label">Valor Patrim.</span>
+                <span class="metric-val">${fmtBRL(f.vp)}</span>
+              </div>
+              <div>
+                <span class="metric-label">Dividendos (12m)</span>
+                <span class="metric-val val-green">${dyFmt}</span>
+              </div>
             </div>
+            <p class="reason-text">${f.summary || ''}</p>
+            ${f.breakdown ? `
+              <details style="margin-top:10px;background:var(--surface-alt);border:1px solid var(--border);border-radius:10px;padding:8px 10px;font-size:12px;color:var(--text);">
+                <summary style="cursor:pointer;font-weight:700;color:var(--primary-text);list-style:none;">
+                  🧮 Ver Cálculo do Score (${f.baseScore} base → ${f.finalScore} final)
+                </summary>
+                <div style="margin-top:6px;line-height:1.45;">
+                  <div><strong>Fórmula FII:</strong> ${f.breakdown.formulaText}</div>
+                  <div style="margin-top:4px;"><strong>Ajuste IA (${f.breakdown.aiDelta >= 0 ? '+' : ''}${f.breakdown.aiDelta} pts):</strong> ${f.breakdown.aiReason || 'Sem alteração adicional.'}</div>
+                  ${f.breakdown.matchedHeadline ? `<div style="margin-top:4px;color:var(--text-muted);"><strong>Notícia vinculada:</strong> ${f.breakdown.matchedHeadline}</div>` : ''}
+                </div>
+              </details>
+            ` : ''}
           </div>
-          <div class="metrics-grid">
-            <div>
-              <span class="metric-label">P/VP Atual</span>
-              <span class="metric-val ${parseFloat(f.pvp.replace(',','.')) <= 1 ? 'val-green' : ''}">${f.pvp}</span>
-            </div>
-            <div>
-              <span class="metric-label">Rend. Ano (YTD)</span>
-              <span class="metric-val val-green">${f.ytd}</span>
-            </div>
-            <div>
-              <span class="metric-label">Dividendos (12m)</span>
-              <span class="metric-val val-green">${f.dy}</span>
-            </div>
-          </div>
-          <p class="reason-text">${f.reason}</p>
-        </div>
-      `).join('');
+        `;
+      }).join('');
+    }
+
+    document.querySelectorAll('.fii-filter-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.fiiFilter = btn.dataset.fiifilter;
+        document.querySelectorAll('.fii-filter-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        renderFunds();
+      });
+    });
+
+    const openFiiNewsBtn = document.getElementById('openFiiNewsBtn');
+    if (openFiiNewsBtn) {
+      openFiiNewsBtn.addEventListener('click', () => {
+        const body = document.getElementById('quizBody');
+        document.getElementById('modalHeaderTitle').textContent = '📰 Notícias Filtradas de FIIs & IFIX';
+        body.innerHTML = `
+          <div style="margin-bottom:10px;font-size:11px;color:var(--text-muted);">Motor FIIs: <strong>${state.fiiEngineLabel}</strong></div>
+          ${state.fiiNews.map(n => {
+            const title = typeof n === 'string' ? n : n.title;
+            const url = `https://www.google.com/search?q=${encodeURIComponent(title)}&tbm=nws`;
+            return `<a href="${url}" target="_blank" rel="noopener noreferrer" style="display:block;padding:8px;margin-bottom:6px;border-radius:8px;border:1px solid var(--border);background:var(--surface-alt);color:var(--text);text-decoration:none;font-size:12px;font-weight:600;">📰 ${title} <span style="color:var(--primary);">↗</span></a>`;
+          }).join('')}
+        `;
+        quizModal.classList.add('open');
+      });
     }
 
     async function fetchLiveQuotes() {
@@ -1620,7 +1685,6 @@
 
     document.getElementById('refreshAllBtn').addEventListener('click', () => {
       syncAll();
-      renderFunds();
     });
 
     applyTheme();
