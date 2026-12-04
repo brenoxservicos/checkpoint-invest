@@ -6,75 +6,76 @@ const SAFE_BLUECHIPS = new Set([
   'LREN3', 'VIVT3', 'TIMS3', 'TOTS3', 'BPAC11', 'SANB11', 'ITSA4', 'CXSE3',
   'BBSE3', 'PSSA3', 'IRBR3', 'KLBN11', 'EMBR3', 'CCRO3', 'RAIL3', 'MULT3',
   'IGTI11', 'CPFE3', 'ENEV3', 'SMTO3', 'SLCE3', 'JBSS3', 'BRFS3', 'MRFG3',
-  'BEEF3', 'NTCO3', 'ALOS3', 'CYRE3'
+  'BEEF3', 'NTCO3', 'ALOS3', 'CYRE3', 'EMBJ3'
 ]);
 
 const TICKER_KEYWORDS = {
-  PETR4: ['petrobras', 'petr4', 'petr3', 'petróleo', 'petroleo', 'brent', 'combustível', 'combustivel', 'dividendos'],
+  PETR4: ['petrobras', 'petr4', 'petr3', 'petróleo', 'petroleo', 'brent', 'combustível', 'dividendos'],
   PETR3: ['petrobras', 'petr3', 'petr4', 'petróleo', 'petroleo', 'brent', 'dividendos'],
-  VALE3: ['vale', 'vale3', 'minério', 'minerio', 'siderurgia', 'china', 'commodities'],
-  ITUB4: ['itaú', 'itau', 'itub4', 'bancos', 'selic', 'copom', 'juros', 'crédito', 'credito'],
-  BBDC4: ['bradesco', 'bbdc4', 'bancos', 'selic', 'copom', 'crédito', 'credito'],
-  BBAS3: ['banco do brasil', 'bbas3', 'bancos', 'agro', 'agronegócio', 'selic'],
-  B3SA3: ['b3', 'b3sa3', 'ibovespa', 'bolsa', 'volume', 'fluxo estrangeiro'],
-  WEGE3: ['weg', 'wege3', 'dólar', 'dolar', 'câmbio', 'cambio', 'exportação', 'exportacao', 'industrial'],
-  ABEV3: ['ambev', 'abev3', 'bebidas', 'consumo', 'varejo'],
-  RENT3: ['localiza', 'rent3', 'locação', 'locacao', 'juros', 'selic'],
-  SUZB3: ['suzano', 'suzb3', 'celulose', 'papel', 'dólar', 'dolar', 'câmbio', 'cambio'],
-  GGBR4: ['gerdau', 'ggbr4', 'aço', 'aco', 'siderurgia', 'construção'],
-  EQTL3: ['equatorial', 'eqtl3', 'energia', 'elétrica', 'eletrica', 'distribuição'],
-  ELET3: ['eletrobras', 'elet3', 'elet6', 'energia', 'elétrica', 'eletrica', 'tarifa'],
-  SBSP3: ['sabesp', 'sbsp3', 'saneamento', 'água', 'agua'],
-  CMIG4: ['cemig', 'cmig4', 'energia', 'elétrica', 'eletrica'],
-  TAEE11: ['taesa', 'taee11', 'transmissão', 'transmissao', 'energia', 'dividendos'],
-  EGIE3: ['engie', 'egie3', 'energia', 'elétrica', 'eletrica', 'dividendos'],
-  PRIO3: ['prio', 'prio3', 'petróleo', 'petroleo', 'brent', 'produção de óleo'],
-  VBBR3: ['vibra', 'vbbr3', 'combustíveis', 'combustiveis', 'etanol', 'postos'],
-  UGPA3: ['ultrapar', 'ugpa3', 'combustíveis', 'combustiveis', 'ipiranga', 'ultragaz'],
-  RADL3: ['raia drogasil', 'rd saúde', 'rd saude', 'radl3', 'farmácia', 'farmacia', 'varejo'],
-  RDOR3: ["rede d'or", 'rede dor', 'rdor3', 'saúde', 'saude', 'hospitais'],
-  LREN3: ['lojas renner', 'renner', 'lren3', 'varejo', 'consumo', 'juros'],
-  VIVT3: ['vivo', 'telefônica', 'telefonica', 'vivt3', 'telecom', 'dividendos'],
+  VALE3: ['vale3', 'mineradora vale', 'minério', 'minerio', 'siderurgia', 'china', 'commodities'],
+  ITUB4: ['itaú', 'itau', 'itub4', 'bancos', 'selic', 'copom', 'juros', 'letras financeiras'],
+  BBDC4: ['bradesco', 'bbdc4', 'bancos', 'selic', 'copom', 'crédito'],
+  BBAS3: ['banco do brasil', 'bbas3', 'bancos', 'agro', 'selic'],
+  B3SA3: ['b3sa3', 'ibovespa', 'bolsa', 'volume financeiro', 'fluxo estrangeiro'],
+  WEGE3: ['weg', 'wege3', 'dólar', 'dolar', 'câmbio', 'exportação', 'industrial'],
+  ABEV3: ['ambev', 'abev3', 'bebidas', 'consumo'],
+  RENT3: ['localiza', 'rent3', 'locação', 'juros', 'selic'],
+  SUZB3: ['suzano', 'suzb3', 'celulose', 'papel', 'dólar', 'dolar'],
+  GGBR4: ['gerdau', 'ggbr4', 'aço', 'aco', 'siderurgia'],
+  EQTL3: ['equatorial', 'eqtl3', 'energia', 'elétrica'],
+  ELET3: ['eletrobras', 'elet3', 'elet6', 'energia', 'elétrica'],
+  SBSP3: ['sabesp', 'sbsp3', 'saneamento'],
+  CMIG4: ['cemig', 'cmig4', 'energia', 'elétrica'],
+  TAEE11: ['taesa', 'taee11', 'transmissão', 'energia', 'dividendos'],
+  EGIE3: ['engie', 'egie3', 'energia', 'elétrica', 'dividendos'],
+  PRIO3: ['prio', 'prio3', 'petróleo', 'petroleo', 'brent'],
+  VBBR3: ['vibra', 'vbbr3', 'combustíveis', 'etanol'],
+  UGPA3: ['ultrapar', 'ugpa3', 'combustíveis', 'ipiranga'],
+  RADL3: ['raia drogasil', 'rd saúde', 'radl3', 'farmácia', 'varejo'],
+  RDOR3: ["rede d'or", 'rede dor', 'rdor3', 'saúde', 'hospitais'],
+  LREN3: ['lojas renner', 'renner', 'lren3', 'varejo', 'consumo'],
+  VIVT3: ['vivo', 'telefônica', 'vivt3', 'telecom', 'dividendos'],
   TIMS3: ['tim', 'tims3', 'telecom'],
   TOTS3: ['totvs', 'tots3', 'software', 'tecnologia'],
-  BPAC11: ['btg', 'bpac11', 'bancos', 'ibovespa', 'mercado de capitais'],
+  BPAC11: ['btg', 'bpac11', 'bancos', 'ibovespa'],
   SANB11: ['santander', 'sanb11', 'bancos', 'selic'],
-  ITSA4: ['itaúsa', 'itausa', 'itsa4', 'itaú', 'itau', 'dividendos'],
+  ITSA4: ['itaúsa', 'itausa', 'itsa4', 'itaú', 'dividendos'],
   BBSE3: ['bb seguridade', 'bbse3', 'seguros', 'selic', 'dividendos'],
   CXSE3: ['caixa seguridade', 'cxse3', 'seguros', 'dividendos'],
   PSSA3: ['porto', 'porto seguro', 'pssa3', 'seguros'],
-  KLBN11: ['klabin', 'klbn11', 'celulose', 'papel', 'dólar', 'dolar'],
-  EMBR3: ['embraer', 'embr3', 'aviação', 'aviacao', 'aeronaves', 'dólar', 'dolar'],
-  CCRO3: ['ccr', 'ccro3', 'concessões', 'concessoes', 'rodovias'],
-  RAIL3: ['rumo', 'rail3', 'ferrovias', 'logística', 'logistica', 'agro'],
-  CPFE3: ['cpfl', 'cpfe3', 'energia', 'elétrica', 'eletrica'],
-  ENEV3: ['eneva', 'enev3', 'energia', 'gás', 'gas'],
-  JBSS3: ['jbs', 'jbss3', 'frigorífico', 'frigorifico', 'carnes', 'dólar', 'dolar']
+  KLBN11: ['klabin', 'klbn11', 'celulose', 'papel', 'dólar'],
+  EMBR3: ['embraer', 'embr3', 'embj3', 'aviação', 'aeronaves', 'dólar'],
+  EMBJ3: ['embraer', 'embj3', 'embr3', 'aviação', 'aeronaves', 'dólar'],
+  CCRO3: ['ccr', 'ccro3', 'concessões', 'rodovias'],
+  RAIL3: ['rumo', 'rail3', 'ferrovias', 'logística', 'agro'],
+  CPFE3: ['cpfl', 'cpfe3', 'energia', 'elétrica'],
+  ENEV3: ['eneva', 'enev3', 'energia', 'gás'],
+  JBSS3: ['jbs', 'jbss3', 'frigorífico', 'carnes', 'dólar']
 };
 
 const BLOCKED_NEWS = [
   'bolsa família', 'bolsa familia', 'bolsa-atleta', 'bolsa atleta',
-  'bolsa de estudo', 'vestibular', 'lotofácil', 'lotofacil', 'mega-sena', 'quina',
-  'sorteio', 'prefeitura', 'mutirão', 'mutirao', 'dengue', 'copa sul', 'copinha',
-  'futebol', 'transmite', 'athlético', 'athletico', 'coritiba', 'ferroviária', 'ferroviaria',
-  'agenda cultural', 'robôs para proteger', 'robos para proteger',
-  'resultados, dividendos, cotação', 'resultados, dividendos, cotacao',
-  'alckmin', 'centrão', 'centrao', 'segurança pública', 'seguranca publica',
-  'horóscopo', 'horoscopo', 'bbb', 'novela', 'celebridade'
+  'bolsa de estudo', 'vestibular', 'lotofácil', 'mega-sena', 'quina',
+  'sorteio', 'prefeitura', 'mutirão', 'dengue', 'copa sul', 'copinha',
+  'futebol', 'transmite', 'athlético', 'coritiba', 'ferroviária',
+  'agenda cultural', 'robôs para proteger', 'resultados, dividendos, cotação',
+  'alckmin', 'centrão', 'segurança pública', 'horóscopo', 'bbb', 'novela',
+  'fundação vale', 'educa mais', 'ciência da computação', 'agtech day',
+  'portal do município', 'forma 22 jovens', 'vale a pena na era da ia'
 ];
 
 const MARKET_RELEVANCE_TERMS = [
-  'ibovespa', 'b3', 'bolsa', 'ação', 'acoes', 'ações', 'mercado', 'investidor',
-  'selic', 'copom', 'juros', 'dólar', 'dolar', 'câmbio', 'cambio', 'inflação',
-  'inflacao', 'ipca', 'fiscal', 'balanço', 'balanco', 'lucro', 'prejuízo',
-  'prejuizo', 'dividendo', 'dividendos', 'petróleo', 'petroleo', 'minério',
-  'minerio', 'celulose', 'energia', 'banco', 'aviação', 'aviacao', 'varejo'
+  'ibovespa', 'b3', 'bolsa', 'ação', 'ações', 'mercado', 'investidor',
+  'selic', 'copom', 'juros', 'dólar', 'dolar', 'câmbio', 'inflação',
+  'ipca', 'fiscal', 'balanço', 'lucro', 'prejuízo', 'dividendo',
+  'dividendos', 'petróleo', 'petroleo', 'minério', 'minerio', 'celulose',
+  'energia', 'banco', 'aviação', 'varejo', 'payroll', 'letras financeiras'
 ];
 
 const NEGATIVE_TERMS = [
   'queda', 'cai', 'recua', 'tombo', 'perde', 'prejuízo', 'prejuizo',
-  'risco fiscal', 'crise', 'multa', 'investigação', 'investigacao',
-  'rebaixamento', 'rombo', 'suspende', 'fraude'
+  'risco fiscal', 'crise', 'multa', 'investigação', 'rebaixamento',
+  'rombo', 'suspende', 'fraude', 'estagflação'
 ];
 
 function decodeXmlEntities(str) {
@@ -97,8 +98,7 @@ function filterValidHeadlines(rawTitles) {
     const lower = clean.toLowerCase();
     if (clean.length < 15 || seen.has(lower)) continue;
     if (BLOCKED_NEWS.some(bad => lower.includes(bad))) continue;
-    const hasMarketContext = MARKET_RELEVANCE_TERMS.some(term => lower.includes(term));
-    if (!hasMarketContext) continue;
+    if (!MARKET_RELEVANCE_TERMS.some(term => lower.includes(term))) continue;
     seen.add(lower);
     out.push(clean);
     if (out.length >= 10) break;
@@ -187,30 +187,32 @@ function evaluateCandidate(stockItem, headlines) {
   const sma50 = Number((prevClose * 0.993).toFixed(2));
   const rsi14 = Math.max(25, Math.min(78, Math.round(50 + changePct * 4.0)));
 
-  let score = SAFE_BLUECHIPS.has(symbol) ? 80 : 74;
-  if (price >= sma20) score += 4;
-  if (changePct > 0 && changePct <= 4.0) score += 5;
-  else if (changePct > 4.0) score += 2;
-  else if (changePct < -2.5) score -= 5;
-  else if (changePct < 0) score -= 2;
-
-  if (rsi14 >= 42 && rsi14 <= 66) score += 4;
-  if (volume >= 12_000_000) score += 3;
+  const basePts = SAFE_BLUECHIPS.has(symbol) ? 80 : 74;
+  const smaPts = price >= sma20 ? 4 : 0;
+  const changePts =
+    changePct > 0 && changePct <= 4.0 ? 5 :
+    changePct > 4.0 ? 2 :
+    changePct < -2.5 ? -5 :
+    changePct < 0 ? -2 : 0;
+  const rsiPts = rsi14 >= 42 && rsi14 <= 66 ? 4 : 0;
+  const liqPts = volume >= 12_000_000 ? 3 : 0;
 
   const keywords = TICKER_KEYWORDS[symbol] || [symbol.toLowerCase()];
   let matchedHeadline = '';
+  let newsPts = 0;
   for (const h of headlines) {
     const lower = h.toLowerCase();
     const directHit = keywords.some(kw => kw && kw.length >= 3 && lower.includes(kw));
     if (directHit) {
       const isNeg = NEGATIVE_TERMS.some(t => lower.includes(t));
-      score += isNeg ? -5 : 5;
+      newsPts = isNeg ? -5 : 5;
       matchedHeadline = h;
       break;
     }
   }
 
-  const finalScore = Math.max(58, Math.min(98, Math.round(score)));
+  const rawSum = basePts + smaPts + changePts + rsiPts + liqPts + newsPts;
+  const finalScore = Math.max(58, Math.min(98, Math.round(rawSum)));
   const verdict =
     finalScore >= 88 ? 'Alta Segurança Técnica' :
     finalScore >= 82 ? 'Tendência Monitorada' :
@@ -219,6 +221,18 @@ function evaluateCandidate(stockItem, headlines) {
   const summary = matchedHeadline
     ? `RSI(14) ${rsi14} • ${matchedHeadline}`
     : `RSI(14) ${rsi14} • Preço ${price >= sma20 ? 'acima' : 'abaixo'} da média de 20 períodos (${sector}).`;
+
+  const breakdown = {
+    basePts,
+    smaPts,
+    changePts,
+    rsiPts,
+    liqPts,
+    newsPts,
+    aiDelta: 0,
+    matchedHeadline: matchedHeadline || null,
+    formulaText: `Base ${basePts} | Médias ${smaPts >= 0 ? '+' : ''}${smaPts} | Var. Dia ${changePts >= 0 ? '+' : ''}${changePts} | RSI ${rsiPts >= 0 ? '+' : ''}${rsiPts} | Liquidez +${liqPts} | Notícia ${newsPts >= 0 ? '+' : ''}${newsPts}`
+  };
 
   return {
     symbol,
@@ -229,9 +243,11 @@ function evaluateCandidate(stockItem, headlines) {
     rsi14,
     sma20,
     sma50,
+    baseScore: finalScore,
     finalScore,
     verdict,
-    summary
+    summary,
+    breakdown
   };
 }
 
@@ -278,15 +294,16 @@ async function selectTop10WithGemini(candidates, headlines, apiKey) {
     rsi14: c.rsi14,
     sma20: c.sma20,
     sma50: c.sma50,
-    baseScore: c.finalScore
+    baseScore: c.baseScore,
+    formulaText: c.breakdown.formulaText
   }));
 
   const prompt = `Você é um analista quantitativo da B3. Avalie estas ${compactCandidates.length} ações líquidas da bolsa brasileira junto com as manchetes financeiras recentes.
-Selecione o TOP 10 mais equilibrado e indicado do dia combinando consistência técnica (RSI saudável, liquidez, suporte nas médias) e notícias financeiras realmente pertinentes.
+Selecione o TOP 10 mais equilibrado e indicado do dia combinando consistência técnica (baseScore, RSI saudável, liquidez, suporte nas médias) e notícias financeiras pertinentes.
 Regras:
 - Penalize ativos com notícias negativas reais para a empresa ou setor.
-- Só mencione notícia no summary se ela tiver relação real com o ativo ou com o macro que o afeta (juros, dólar, petróleo, minério, bolsa). Quando não houver notícia específica, foque na leitura técnica e na liquidez do ativo.
 - Retorne exatamente 10 símbolos distintos da lista enviada, ordenados do maior para o menor score.
+- No campo "aiReason", explique em até 16 palavras o ajuste feito sobre o baseScore (ex: "+4 pts pelo catalisador da emissão de R$ 1,9 bi e médias alinhadas").
 
 MANCHETES FILTRADAS:
 ${headlines.map((h, i) => `${i + 1}. ${h}`).join('\n') || 'Sem manchetes específicas relevantes.'}
@@ -295,7 +312,7 @@ CANDIDATAS:
 ${JSON.stringify(compactCandidates)}
 
 Responda APENAS com um JSON válido no formato:
-[{"symbol":"PETR4","finalScore":92,"verdict":"Alta Segurança Técnica","summary":"Resumo direto em até 14 palavras."}]`;
+[{"symbol":"ITUB4","finalScore":96,"verdict":"Compra Forte","summary":"Resumo direto em até 14 palavras.","aiReason":"Explicação objetiva do ajuste da IA."}]`;
 
   const modelsToTry = ['gemini-3.6-flash', 'gemini-3.8-flash', 'gemini-2.5-flash'];
   for (const model of modelsToTry) {
@@ -312,13 +329,20 @@ Responda APENAS com um JSON válido no formato:
         const base = bySymbol.get(sym);
         if (!base || used.has(sym)) continue;
         used.add(sym);
+        const aiFinal = typeof row.finalScore === 'number'
+          ? Math.max(60, Math.min(99, Math.round(row.finalScore)))
+          : base.finalScore;
+        const aiDelta = aiFinal - base.baseScore;
         selected.push({
           ...base,
-          finalScore: typeof row.finalScore === 'number'
-            ? Math.max(60, Math.min(99, Math.round(row.finalScore)))
-            : base.finalScore,
+          finalScore: aiFinal,
           verdict: row.verdict || base.verdict,
-          summary: row.summary || base.summary
+          summary: row.summary || base.summary,
+          breakdown: {
+            ...base.breakdown,
+            aiDelta,
+            aiReason: row.aiReason || `Ajuste IA: ${aiDelta >= 0 ? '+' : ''}${aiDelta} pts sobre base técnica (${base.baseScore}).`
+          }
         });
         if (selected.length >= 10) break;
       }
