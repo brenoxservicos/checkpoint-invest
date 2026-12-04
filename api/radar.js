@@ -121,7 +121,7 @@ const NEGATIVE_TERMS = [
   'rombo', 'suspende', 'fraude', 'estagflação', 'inadimplência', 'vacância'
 ];
 
-const CACHE_TTL_MS = 300_000;
+const CACHE_TTL_MS = 600_000;
 let radarCache = {
   expiresAt: 0,
   payload: null
@@ -597,7 +597,7 @@ Candidatos: ${JSON.stringify(shortlisted)}`
 Manchetes: ${headlines.slice(0, 5).join(' | ') || 'Nenhuma'}
 Candidatos: ${JSON.stringify(shortlisted)}`;
 
-  const modelsToTry = ['gemini-2.5-flash', 'gemini-2.5-flash-lite'];
+  const modelsToTry = ['gemini-2.5-flash'];
   let lastError = '';
 
   for (const model of modelsToTry) {
@@ -669,6 +669,12 @@ export default async function handler(req, res) {
   try {
     const now = Date.now();
     const bypassCache = req?.query?.nocache === '1';
+
+    if (!bypassCache) {
+      res.setHeader('Cache-Control', 'public, s-maxage=600, stale-while-revalidate=300');
+    } else {
+      res.setHeader('Cache-Control', 'no-store');
+    }
 
     if (!bypassCache && radarCache.payload && now < radarCache.expiresAt) {
       return res.status(200).json({
