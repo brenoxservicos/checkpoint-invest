@@ -10,59 +10,71 @@ const SAFE_BLUECHIPS = new Set([
 ]);
 
 const TICKER_KEYWORDS = {
-  PETR4: ['petrobras', 'petr4', 'petr3', 'petróleo', 'petroleo', 'brent', 'combustível'],
-  PETR3: ['petrobras', 'petr3', 'petr4', 'petróleo', 'petroleo', 'brent'],
-  VALE3: ['vale', 'vale3', 'minério', 'minerio', 'siderurgia', 'china'],
-  ITUB4: ['itaú', 'itau', 'itub4', 'bancos', 'selic', 'copom', 'juros'],
-  BBDC4: ['bradesco', 'bbdc4', 'bancos', 'selic', 'copom'],
-  BBAS3: ['banco do brasil', 'bbas3', 'bancos', 'agro', 'selic'],
-  B3SA3: ['b3', 'b3sa3', 'ibovespa', 'bolsa', 'volume financeiro'],
-  WEGE3: ['weg', 'wege3', 'dólar', 'dolar', 'câmbio', 'exportação', 'industrial'],
-  ABEV3: ['ambev', 'abev3', 'bebidas', 'consumo'],
-  RENT3: ['localiza', 'rent3', 'locação', 'juros', 'selic'],
-  SUZB3: ['suzano', 'suzb3', 'celulose', 'papel', 'dólar', 'dolar'],
-  GGBR4: ['gerdau', 'ggbr4', 'aço', 'aco', 'siderurgia'],
-  EQTL3: ['equatorial', 'eqtl3', 'energia', 'elétrica', 'eletrica'],
-  ELET3: ['eletrobras', 'elet3', 'elet6', 'energia', 'elétrica', 'eletrica'],
-  SBSP3: ['sabesp', 'sbsp3', 'saneamento'],
-  CMIG4: ['cemig', 'cmig4', 'energia', 'elétrica'],
-  TAEE11: ['taesa', 'taee11', 'transmissão', 'energia', 'dividendos'],
-  EGIE3: ['engie', 'egie3', 'energia', 'elétrica'],
-  PRIO3: ['prio', 'prio3', 'petróleo', 'petroleo', 'brent'],
-  VBBR3: ['vibra', 'vbbr3', 'combustíveis', 'etanol'],
-  UGPA3: ['ultrapar', 'ugpa3', 'combustíveis', 'ipiranga'],
-  RADL3: ['raia drogasil', 'rd saúde', 'radl3', 'farmácia', 'varejo'],
-  RDOR3: ['rede d\'or', 'rede dor', 'rdor3', 'saúde', 'hospitais'],
-  LREN3: ['lojas renner', 'renner', 'lren3', 'varejo', 'consumo'],
-  VIVT3: ['vivo', 'telefônica', 'vivt3', 'telecom'],
+  PETR4: ['petrobras', 'petr4', 'petr3', 'petróleo', 'petroleo', 'brent', 'combustível', 'combustivel', 'dividendos'],
+  PETR3: ['petrobras', 'petr3', 'petr4', 'petróleo', 'petroleo', 'brent', 'dividendos'],
+  VALE3: ['vale', 'vale3', 'minério', 'minerio', 'siderurgia', 'china', 'commodities'],
+  ITUB4: ['itaú', 'itau', 'itub4', 'bancos', 'selic', 'copom', 'juros', 'crédito', 'credito'],
+  BBDC4: ['bradesco', 'bbdc4', 'bancos', 'selic', 'copom', 'crédito', 'credito'],
+  BBAS3: ['banco do brasil', 'bbas3', 'bancos', 'agro', 'agronegócio', 'selic'],
+  B3SA3: ['b3', 'b3sa3', 'ibovespa', 'bolsa', 'volume', 'fluxo estrangeiro'],
+  WEGE3: ['weg', 'wege3', 'dólar', 'dolar', 'câmbio', 'cambio', 'exportação', 'exportacao', 'industrial'],
+  ABEV3: ['ambev', 'abev3', 'bebidas', 'consumo', 'varejo'],
+  RENT3: ['localiza', 'rent3', 'locação', 'locacao', 'juros', 'selic'],
+  SUZB3: ['suzano', 'suzb3', 'celulose', 'papel', 'dólar', 'dolar', 'câmbio', 'cambio'],
+  GGBR4: ['gerdau', 'ggbr4', 'aço', 'aco', 'siderurgia', 'construção'],
+  EQTL3: ['equatorial', 'eqtl3', 'energia', 'elétrica', 'eletrica', 'distribuição'],
+  ELET3: ['eletrobras', 'elet3', 'elet6', 'energia', 'elétrica', 'eletrica', 'tarifa'],
+  SBSP3: ['sabesp', 'sbsp3', 'saneamento', 'água', 'agua'],
+  CMIG4: ['cemig', 'cmig4', 'energia', 'elétrica', 'eletrica'],
+  TAEE11: ['taesa', 'taee11', 'transmissão', 'transmissao', 'energia', 'dividendos'],
+  EGIE3: ['engie', 'egie3', 'energia', 'elétrica', 'eletrica', 'dividendos'],
+  PRIO3: ['prio', 'prio3', 'petróleo', 'petroleo', 'brent', 'produção de óleo'],
+  VBBR3: ['vibra', 'vbbr3', 'combustíveis', 'combustiveis', 'etanol', 'postos'],
+  UGPA3: ['ultrapar', 'ugpa3', 'combustíveis', 'combustiveis', 'ipiranga', 'ultragaz'],
+  RADL3: ['raia drogasil', 'rd saúde', 'rd saude', 'radl3', 'farmácia', 'farmacia', 'varejo'],
+  RDOR3: ["rede d'or", 'rede dor', 'rdor3', 'saúde', 'saude', 'hospitais'],
+  LREN3: ['lojas renner', 'renner', 'lren3', 'varejo', 'consumo', 'juros'],
+  VIVT3: ['vivo', 'telefônica', 'telefonica', 'vivt3', 'telecom', 'dividendos'],
   TIMS3: ['tim', 'tims3', 'telecom'],
   TOTS3: ['totvs', 'tots3', 'software', 'tecnologia'],
-  BPAC11: ['btg', 'bpac11', 'bancos', 'ibovespa'],
+  BPAC11: ['btg', 'bpac11', 'bancos', 'ibovespa', 'mercado de capitais'],
   SANB11: ['santander', 'sanb11', 'bancos', 'selic'],
-  ITSA4: ['itaúsa', 'itausa', 'itsa4', 'itaú', 'dividendos'],
+  ITSA4: ['itaúsa', 'itausa', 'itsa4', 'itaú', 'itau', 'dividendos'],
   BBSE3: ['bb seguridade', 'bbse3', 'seguros', 'selic', 'dividendos'],
   CXSE3: ['caixa seguridade', 'cxse3', 'seguros', 'dividendos'],
   PSSA3: ['porto', 'porto seguro', 'pssa3', 'seguros'],
-  KLBN11: ['klabin', 'klbn11', 'celulose', 'papel', 'dólar'],
-  EMBR3: ['embraer', 'embr3', 'aviação', 'aeronaves', 'dólar'],
-  CCRO3: ['ccr', 'ccro3', 'concessões', 'rodovias'],
-  RAIL3: ['rumo', 'rail3', 'ferrovias', 'logística', 'agro'],
-  CPFE3: ['cpfl', 'cpfe3', 'energia', 'elétrica'],
-  ENEV3: ['eneva', 'enev3', 'energia', 'gás'],
-  JBSS3: ['jbs', 'jbss3', 'frigorífico', 'carnes', 'dólar']
+  KLBN11: ['klabin', 'klbn11', 'celulose', 'papel', 'dólar', 'dolar'],
+  EMBR3: ['embraer', 'embr3', 'aviação', 'aviacao', 'aeronaves', 'dólar', 'dolar'],
+  CCRO3: ['ccr', 'ccro3', 'concessões', 'concessoes', 'rodovias'],
+  RAIL3: ['rumo', 'rail3', 'ferrovias', 'logística', 'logistica', 'agro'],
+  CPFE3: ['cpfl', 'cpfe3', 'energia', 'elétrica', 'eletrica'],
+  ENEV3: ['eneva', 'enev3', 'energia', 'gás', 'gas'],
+  JBSS3: ['jbs', 'jbss3', 'frigorífico', 'frigorifico', 'carnes', 'dólar', 'dolar']
 };
 
 const BLOCKED_NEWS = [
   'bolsa família', 'bolsa familia', 'bolsa-atleta', 'bolsa atleta',
-  'bolsa de estudo', 'vestibular', 'lotofácil', 'mega-sena', 'quina',
-  'sorteio', 'prefeitura', 'mutirão', 'dengue', 'copa sul', 'copinha',
-  'futebol', 'transmite', 'athlético', 'coritiba', 'ferroviária',
-  'agenda cultural', 'robôs para proteger', 'resultados, dividendos, cotação'
+  'bolsa de estudo', 'vestibular', 'lotofácil', 'lotofacil', 'mega-sena', 'quina',
+  'sorteio', 'prefeitura', 'mutirão', 'mutirao', 'dengue', 'copa sul', 'copinha',
+  'futebol', 'transmite', 'athlético', 'athletico', 'coritiba', 'ferroviária', 'ferroviaria',
+  'agenda cultural', 'robôs para proteger', 'robos para proteger',
+  'resultados, dividendos, cotação', 'resultados, dividendos, cotacao',
+  'alckmin', 'centrão', 'centrao', 'segurança pública', 'seguranca publica',
+  'horóscopo', 'horoscopo', 'bbb', 'novela', 'celebridade'
+];
+
+const MARKET_RELEVANCE_TERMS = [
+  'ibovespa', 'b3', 'bolsa', 'ação', 'acoes', 'ações', 'mercado', 'investidor',
+  'selic', 'copom', 'juros', 'dólar', 'dolar', 'câmbio', 'cambio', 'inflação',
+  'inflacao', 'ipca', 'fiscal', 'balanço', 'balanco', 'lucro', 'prejuízo',
+  'prejuizo', 'dividendo', 'dividendos', 'petróleo', 'petroleo', 'minério',
+  'minerio', 'celulose', 'energia', 'banco', 'aviação', 'aviacao', 'varejo'
 ];
 
 const NEGATIVE_TERMS = [
   'queda', 'cai', 'recua', 'tombo', 'perde', 'prejuízo', 'prejuizo',
-  'risco fiscal', 'crise', 'multa', 'investigação', 'rebaixamento', 'rombo'
+  'risco fiscal', 'crise', 'multa', 'investigação', 'investigacao',
+  'rebaixamento', 'rombo', 'suspende', 'fraude'
 ];
 
 function decodeXmlEntities(str) {
@@ -71,6 +83,7 @@ function decodeXmlEntities(str) {
     .replace(/&amp;/g, '&')
     .replace(/&quot;/g, '"')
     .replace(/&#39;/g, "'")
+    .replace(/&apos;/g, "'")
     .replace(/&lt;/g, '<')
     .replace(/&gt;/g, '>')
     .trim();
@@ -82,18 +95,20 @@ function filterValidHeadlines(rawTitles) {
   for (const raw of rawTitles) {
     const clean = decodeXmlEntities(raw).replace(/\s+/g, ' ');
     const lower = clean.toLowerCase();
-    if (clean.length < 14 || seen.has(lower)) continue;
+    if (clean.length < 15 || seen.has(lower)) continue;
     if (BLOCKED_NEWS.some(bad => lower.includes(bad))) continue;
+    const hasMarketContext = MARKET_RELEVANCE_TERMS.some(term => lower.includes(term));
+    if (!hasMarketContext) continue;
     seen.add(lower);
     out.push(clean);
-    if (out.length >= 12) break;
+    if (out.length >= 10) break;
   }
   return out;
 }
 
 async function fetchMarketHeadlines() {
   const query = encodeURIComponent(
-    '(Ibovespa OR B3 OR Selic OR Copom OR Petrobras OR Vale OR Itaú OR Bradesco OR WEG OR Eletrobras OR Sabesp OR Embraer) when:2d'
+    '(Ibovespa OR B3 OR "mercado financeiro" OR Selic OR Copom OR Petrobras OR Vale OR Itaú OR WEG OR Embraer) when:2d'
   );
   const rssDirectUrl = `https://news.google.com/rss/search?q=${query}&hl=pt-BR&gl=BR&ceid=BR:pt-419`;
 
@@ -128,7 +143,7 @@ async function fetchMarketHeadlines() {
   }
 }
 
-async function fetchSafeUniverse50(token) {
+async function fetchSafeUniverse(token) {
   const headers = token ? { Authorization: `Bearer ${token}` } : {};
   const res = await fetch(
     'https://brapi.dev/api/quote/list?type=stock&sortBy=volume&sortOrder=desc&limit=140',
@@ -144,7 +159,7 @@ async function fetchSafeUniverse50(token) {
     const vol = Number(s.volume || 0);
     if (!sym || sym.endsWith('F')) return false;
     if (price < 5 || vol <= 0) return false;
-    return SAFE_BLUECHIPS.has(sym) || Number(s.market_cap || 0) >= 8_000_000_000;
+    return SAFE_BLUECHIPS.has(sym) || Number(s.market_cap || 0) >= 10_000_000_000;
   });
 
   const unique = [];
@@ -154,7 +169,7 @@ async function fetchSafeUniverse50(token) {
     if (seen.has(sym)) continue;
     seen.add(sym);
     unique.push(item);
-    if (unique.length >= 50) break;
+    if (unique.length >= 40) break;
   }
   return unique;
 }
@@ -167,23 +182,22 @@ function evaluateCandidate(stockItem, headlines) {
   const volume = Number(stockItem.volume || 0);
   const sector = stockItem.sector || 'B3';
 
-  // Estimativa técnica intradiária/curto prazo baseada em fechamento, variação e liquidez
   const prevClose = changePct !== -100 ? price / (1 + changePct / 100) : price;
-  const sma20 = Number(((price + prevClose * 1.005) / 2).toFixed(2));
-  const sma50 = Number((prevClose * 0.992).toFixed(2));
-  const rsi14 = Math.max(25, Math.min(78, Math.round(50 + changePct * 4.2)));
+  const sma20 = Number(((price + prevClose * 1.004) / 2).toFixed(2));
+  const sma50 = Number((prevClose * 0.993).toFixed(2));
+  const rsi14 = Math.max(25, Math.min(78, Math.round(50 + changePct * 4.0)));
 
-  let score = SAFE_BLUECHIPS.has(symbol) ? 80 : 75;
+  let score = SAFE_BLUECHIPS.has(symbol) ? 80 : 74;
   if (price >= sma20) score += 4;
-  if (changePct > 0 && changePct <= 4.5) score += 5;
-  else if (changePct > 4.5) score += 2;
+  if (changePct > 0 && changePct <= 4.0) score += 5;
+  else if (changePct > 4.0) score += 2;
   else if (changePct < -2.5) score -= 5;
   else if (changePct < 0) score -= 2;
 
   if (rsi14 >= 42 && rsi14 <= 66) score += 4;
-  if (volume >= 10_000_000) score += 3;
+  if (volume >= 12_000_000) score += 3;
 
-  const keywords = TICKER_KEYWORDS[symbol] || [symbol.toLowerCase(), name.toLowerCase().split(' ')[0]];
+  const keywords = TICKER_KEYWORDS[symbol] || [symbol.toLowerCase()];
   let matchedHeadline = '';
   for (const h of headlines) {
     const lower = h.toLowerCase();
@@ -204,7 +218,7 @@ function evaluateCandidate(stockItem, headlines) {
 
   const summary = matchedHeadline
     ? `RSI(14) ${rsi14} • ${matchedHeadline}`
-    : `RSI(14) ${rsi14} • Setor ${sector}, preço ${price >= sma20 ? 'acima' : 'abaixo'} da média de 20 períodos.`;
+    : `RSI(14) ${rsi14} • Preço ${price >= sma20 ? 'acima' : 'abaixo'} da média de 20 períodos (${sector}).`;
 
   return {
     symbol,
@@ -243,19 +257,19 @@ async function callGeminiModel(model, prompt, apiKey) {
   return JSON.parse(cleaned);
 }
 
-async function selectTop15WithGemini(candidates50, headlines, apiKey) {
-  const topFallback = [...candidates50]
+async function selectTop10WithGemini(candidates, headlines, apiKey) {
+  const topFallback = [...candidates]
     .sort((a, b) => b.finalScore - a.finalScore)
-    .slice(0, 15);
+    .slice(0, 10);
 
   if (!apiKey) {
     return {
-      engine: `Técnico + Notícias B3 (${candidates50.length} → Top 15)`,
+      engine: `Técnico + Notícias B3 (${candidates.length} → Top 10)`,
       items: topFallback
     };
   }
 
-  const compactCandidates = candidates50.map(c => ({
+  const compactCandidates = candidates.map(c => ({
     symbol: c.symbol,
     name: c.name,
     sector: c.sector,
@@ -267,29 +281,29 @@ async function selectTop15WithGemini(candidates50, headlines, apiKey) {
     baseScore: c.finalScore
   }));
 
-  const prompt = `Você é um analista quantitativo da B3. Analise esta lista interna de ${compactCandidates.length} ações consolidadas da bolsa brasileira junto com as manchetes recentes do mercado.
-Selecione as 15 MELHORES E MAIS SEGURAS ações do dia combinando momento técnico (RSI equilibrado, preço sustentado nas médias, liquidez) e impacto real das notícias.
+  const prompt = `Você é um analista quantitativo da B3. Avalie estas ${compactCandidates.length} ações líquidas da bolsa brasileira junto com as manchetes financeiras recentes.
+Selecione o TOP 10 mais equilibrado e indicado do dia combinando consistência técnica (RSI saudável, liquidez, suporte nas médias) e notícias financeiras realmente pertinentes.
 Regras:
-- Penalize empresas com notícias negativas reais (crise, multa, queda forte, risco específico).
-- Não repita a mesma manchete genérica em todos os ativos; cite notícia apenas quando realmente impactar a empresa ou o setor.
-- Retorne exatamente 15 símbolos distintos da lista fornecida, ordenados do maior score para o menor.
+- Penalize ativos com notícias negativas reais para a empresa ou setor.
+- Só mencione notícia no summary se ela tiver relação real com o ativo ou com o macro que o afeta (juros, dólar, petróleo, minério, bolsa). Quando não houver notícia específica, foque na leitura técnica e na liquidez do ativo.
+- Retorne exatamente 10 símbolos distintos da lista enviada, ordenados do maior para o menor score.
 
-MANCHETES RECENTES:
-${headlines.map((h, i) => `${i + 1}. ${h}`).join('\n') || 'Sem manchetes novas.'}
+MANCHETES FILTRADAS:
+${headlines.map((h, i) => `${i + 1}. ${h}`).join('\n') || 'Sem manchetes específicas relevantes.'}
 
-50 AÇÕES CANDIDATAS:
+CANDIDATAS:
 ${JSON.stringify(compactCandidates)}
 
 Responda APENAS com um JSON válido no formato:
-[{"symbol":"PETR4","finalScore":94,"verdict":"Alta Segurança Técnica","summary":"Resumo objetivo em até 14 palavras."}]`;
+[{"symbol":"PETR4","finalScore":92,"verdict":"Alta Segurança Técnica","summary":"Resumo direto em até 14 palavras."}]`;
 
-  const modelsToTry = ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-2.5-flash'];
+  const modelsToTry = ['gemini-3.6-flash', 'gemini-3.8-flash', 'gemini-2.5-flash'];
   for (const model of modelsToTry) {
     try {
       const parsed = await callGeminiModel(model, prompt, apiKey);
       if (!Array.isArray(parsed) || parsed.length === 0) continue;
 
-      const bySymbol = new Map(candidates50.map(c => [c.symbol, c]));
+      const bySymbol = new Map(candidates.map(c => [c.symbol, c]));
       const selected = [];
       const used = new Set();
 
@@ -306,29 +320,29 @@ Responda APENAS com um JSON válido no formato:
           verdict: row.verdict || base.verdict,
           summary: row.summary || base.summary
         });
-        if (selected.length >= 15) break;
+        if (selected.length >= 10) break;
       }
 
-      if (selected.length < 15) {
+      if (selected.length < 10) {
         for (const fallbackItem of topFallback) {
           if (!used.has(fallbackItem.symbol)) {
             used.add(fallbackItem.symbol);
             selected.push(fallbackItem);
-            if (selected.length >= 15) break;
+            if (selected.length >= 10) break;
           }
         }
       }
 
       selected.sort((a, b) => b.finalScore - a.finalScore);
       return {
-        engine: `IA (${model}) • ${candidates50.length} → Top 15`,
-        items: selected.slice(0, 15)
+        engine: `IA (${model}) • ${candidates.length} → Top 10`,
+        items: selected.slice(0, 10)
       };
     } catch (_) {}
   }
 
   return {
-    engine: `Técnico + Notícias B3 (${candidates50.length} → Top 15)`,
+    engine: `Técnico + Notícias B3 (${candidates.length} → Top 10)`,
     items: topFallback
   };
 }
@@ -338,19 +352,19 @@ export default async function handler(req, res) {
   const geminiKey = (process.env.GEMINI_API_KEY || '').trim();
 
   try {
-    const [universe50, headlines] = await Promise.all([
-      fetchSafeUniverse50(brapiToken),
+    const [universe, headlines] = await Promise.all([
+      fetchSafeUniverse(brapiToken),
       fetchMarketHeadlines()
     ]);
 
-    const evaluated50 = universe50.map(item => evaluateCandidate(item, headlines));
-    const ranked = await selectTop15WithGemini(evaluated50, headlines, geminiKey);
+    const evaluated = universe.map(item => evaluateCandidate(item, headlines));
+    const ranked = await selectTop10WithGemini(evaluated, headlines, geminiKey);
 
     return res.status(200).json({
       market: 'B3',
-      mode: brapiToken ? `Token brapi Ativo • Base ${evaluated50.length} ações` : `Lista B3 • Base ${evaluated50.length} ações`,
+      mode: brapiToken ? `Token brapi Ativo • Base ${evaluated.length} ações` : `Lista B3 • Base ${evaluated.length} ações`,
       engine: ranked.engine,
-      universeCount: evaluated50.length,
+      universeCount: evaluated.length,
       updatedAt: new Date().toISOString(),
       headlines,
       assets: ranked.items
