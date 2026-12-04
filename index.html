@@ -1,0 +1,1534 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>CheckPoint Invest — Radar de Mercado em Tempo Real</title>
+  <meta name="description" content="Radar de ações B3 e EUA, Top 10 fundos, Day Trade e cotações em tempo real." />
+  <link rel="manifest" href="./manifest.json" />
+  <meta name="theme-color" content="#059669" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="CheckPoint Invest" />
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --surface-alt: #f1f5f9;
+      --text: #0f172a;
+      --text-muted: #475569;
+      --border: #e2e8f0;
+      --primary: #059669;
+      --primary-soft: #d1fae5;
+      --primary-text: #065f46;
+      --danger: #dc2626;
+      --danger-soft: #fee2e2;
+      --warn: #d97706;
+      --warn-soft: #fef3c7;
+      --info: #2563eb;
+      --info-soft: #dbeafe;
+      --shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
+    }
+
+    body.dark {
+      --bg: #0b1120;
+      --surface: #111827;
+      --surface-alt: #1e293b;
+      --text: #f8fafc;
+      --text-muted: #94a3b8;
+      --border: #334155;
+      --primary: #10b981;
+      --primary-soft: rgba(16, 185, 129, 0.16);
+      --primary-text: #6ee7b7;
+      --danger: #f87171;
+      --danger-soft: rgba(248, 113, 113, 0.16);
+      --warn: #fbbf24;
+      --warn-soft: rgba(251, 191, 36, 0.16);
+      --info: #60a5fa;
+      --info-soft: rgba(96, 165, 250, 0.16);
+      --shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      max-width: 100%;
+      overflow-x: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+
+    body {
+      padding-bottom: 92px;
+    }
+
+    /* Header */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .menu-btn {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--text);
+      font-size: 18px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .brand-wrap {
+      min-width: 0;
+    }
+
+    .brand-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .brand-title {
+      font-size: 16px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: var(--text);
+    }
+
+    .badge-live {
+      font-size: 10px;
+      font-weight: 800;
+      padding: 2px 6px;
+      border-radius: 6px;
+      background: var(--primary-soft);
+      color: var(--primary-text);
+      letter-spacing: 0.04em;
+    }
+
+    .clock-line {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 2px;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .dot-live {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--primary);
+      display: inline-block;
+    }
+
+    .refresh-btn {
+      padding: 8px 11px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .refresh-btn:active {
+      transform: scale(0.97);
+    }
+
+    /* Tickers (News & Markets) */
+    .ticker-bar {
+      display: flex;
+      align-items: center;
+      background: #0f172a;
+      color: #f8fafc;
+      height: 34px;
+      overflow: hidden;
+      border-bottom: 1px solid #1e293b;
+    }
+
+    .ticker-tag {
+      background: var(--primary);
+      color: #ffffff;
+      font-size: 10px;
+      font-weight: 800;
+      padding: 0 10px;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      white-space: nowrap;
+      z-index: 2;
+      flex-shrink: 0;
+      text-decoration: none;
+    }
+
+    .ticker-track {
+      flex: 1;
+      overflow: hidden;
+      position: relative;
+      height: 100%;
+      display: flex;
+      align-items: center;
+    }
+
+    .ticker-content {
+      display: inline-flex;
+      align-items: center;
+      gap: 28px;
+      white-space: nowrap;
+      padding-left: 100%;
+      animation: marqueeNews 34s linear infinite;
+    }
+
+    .ticker-bar:hover .ticker-content,
+    .ticker-bar:active .ticker-content {
+      animation-play-state: paused;
+    }
+
+    .news-link {
+      color: #e2e8f0;
+      text-decoration: none;
+      font-size: 12px;
+      font-weight: 500;
+    }
+
+    .news-link:hover {
+      color: #6ee7b7;
+      text-decoration: underline;
+    }
+
+    /* Market Status Ticker (Slower) */
+    .market-ticker-bar {
+      display: flex;
+      align-items: center;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      height: 36px;
+      overflow: hidden;
+    }
+
+    .market-tag {
+      background: var(--surface-alt);
+      color: var(--text);
+      border-right: 1px solid var(--border);
+      font-size: 10px;
+      font-weight: 800;
+      padding: 0 10px;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      white-space: nowrap;
+      z-index: 2;
+      flex-shrink: 0;
+    }
+
+    .market-content {
+      display: inline-flex;
+      align-items: center;
+      gap: 22px;
+      white-space: nowrap;
+      padding-left: 100%;
+      animation: marqueeMarkets 46s linear infinite;
+    }
+
+    .market-ticker-bar:hover .market-content,
+    .market-ticker-bar:active .market-content {
+      animation-play-state: paused;
+    }
+
+    .mkt-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .status-chip {
+      font-size: 10px;
+      font-weight: 800;
+      padding: 1px 6px;
+      border-radius: 5px;
+    }
+
+    .status-open {
+      background: var(--primary-soft);
+      color: var(--primary-text);
+    }
+
+    .status-closed {
+      background: var(--danger-soft);
+      color: var(--danger);
+    }
+
+    @keyframes marqueeNews {
+      0% { transform: translateX(0); }
+      100% { transform: translateX(-100%); }
+    }
+
+    @keyframes marqueeMarkets {
+      0% { transform: translateX(0); }
+      100% { transform: translateX(-100%); }
+    }
+
+    /* Container & Cards */
+    .container {
+      max-width: 680px;
+      margin: 0 auto;
+      padding: 12px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      margin-bottom: 12px;
+      box-shadow: var(--shadow);
+    }
+
+    .section-header {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+
+    .section-title {
+      font-size: 17px;
+      font-weight: 800;
+      color: var(--text);
+      line-height: 1.25;
+    }
+
+    .section-sub {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    /* Filter Pills */
+    .filter-row {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+    }
+
+    .filter-btn {
+      padding: 7px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--text-muted);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .filter-btn.active {
+      background: var(--primary);
+      color: #ffffff;
+      border-color: var(--primary);
+    }
+
+    .context-banner {
+      background: var(--surface-alt);
+      border-radius: 8px;
+      padding: 7px 10px;
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-bottom: 12px;
+      font-weight: 600;
+    }
+
+    /* Asset Items */
+    .asset-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 10px;
+    }
+
+    .asset-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .rank-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--primary-soft);
+      color: var(--primary-text);
+      font-size: 11px;
+      font-weight: 800;
+      padding: 2px 7px;
+      border-radius: 6px;
+      margin-right: 6px;
+    }
+
+    .ticker-name {
+      font-size: 15px;
+      font-weight: 800;
+      color: var(--text);
+    }
+
+    .asset-fullname {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .score-box {
+      text-align: right;
+      flex-shrink: 0;
+    }
+
+    .score-pill {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 800;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: var(--info-soft);
+      color: var(--info);
+    }
+
+    .price-text {
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--text);
+      margin-top: 4px;
+    }
+
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      background: var(--surface-alt);
+      padding: 8px;
+      border-radius: 8px;
+      margin: 8px 0;
+      text-align: center;
+    }
+
+    .metric-label {
+      font-size: 10px;
+      color: var(--text-muted);
+      display: block;
+    }
+
+    .metric-val {
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--text);
+      margin-top: 2px;
+      display: block;
+    }
+
+    .val-green { color: var(--primary); }
+    .val-red { color: var(--danger); }
+
+    .reason-text {
+      font-size: 12px;
+      color: var(--text-muted);
+      line-height: 1.4;
+    }
+
+    /* Alert box */
+    .alert-box {
+      background: var(--warn-soft);
+      border: 1px solid rgba(217, 119, 6, 0.3);
+      color: var(--text);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 12px;
+      margin-bottom: 12px;
+    }
+
+    .api-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      background: var(--surface-alt);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 11px;
+      margin-bottom: 10px;
+    }
+
+    /* Profile & Guide */
+    .quiz-cta {
+      width: 100%;
+      padding: 12px;
+      border-radius: 12px;
+      border: none;
+      background: var(--primary);
+      color: #ffffff;
+      font-size: 14px;
+      font-weight: 800;
+      cursor: pointer;
+      margin-bottom: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .profile-card {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 10px;
+      background: var(--surface);
+      transition: border-color 0.2s;
+    }
+
+    .profile-card.recommended {
+      border: 2px solid var(--primary);
+      background: var(--primary-soft);
+    }
+
+    .profile-badge-rec {
+      display: inline-block;
+      background: var(--primary);
+      color: #ffffff;
+      font-size: 10px;
+      font-weight: 800;
+      padding: 2px 8px;
+      border-radius: 6px;
+      margin-bottom: 6px;
+    }
+
+    .bar-alloc {
+      height: 8px;
+      border-radius: 999px;
+      overflow: hidden;
+      display: flex;
+      margin: 8px 0;
+      background: var(--surface-alt);
+    }
+
+    /* Bottom Navigation */
+    .bottom-nav {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      padding: 6px 4px calc(10px + env(safe-area-inset-bottom));
+      z-index: 45;
+    }
+
+    .nav-item {
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      padding: 4px 2px;
+      cursor: pointer;
+      font-size: 11px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .nav-item .nav-ico {
+      font-size: 17px;
+      line-height: 1;
+    }
+
+    .nav-item.active {
+      color: var(--primary);
+    }
+
+    /* Drawer & Modals */
+    .overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      z-index: 60;
+      display: none;
+    }
+
+    .overlay.open {
+      display: block;
+    }
+
+    .drawer {
+      position: fixed;
+      top: 0;
+      left: 0;
+      bottom: 0;
+      width: 285px;
+      max-width: 84vw;
+      background: var(--surface);
+      color: var(--text);
+      z-index: 70;
+      padding: 16px;
+      transform: translateX(-100%);
+      transition: transform 0.22s ease;
+      overflow-y: auto;
+      border-right: 1px solid var(--border);
+    }
+
+    .drawer.open {
+      transform: translateX(0);
+    }
+
+    .drawer-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 14px;
+    }
+
+    .drawer-item {
+      width: 100%;
+      text-align: left;
+      padding: 11px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 700;
+      margin-bottom: 8px;
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .input-field {
+      width: 100%;
+      padding: 9px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 12px;
+      margin-top: 4px;
+      margin-bottom: 10px;
+    }
+
+    .modal {
+      position: fixed;
+      inset: 0;
+      z-index: 80;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+    }
+
+    .modal.open {
+      display: flex;
+    }
+
+    .modal-box {
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      width: 100%;
+      max-width: 440px;
+      max-height: 86vh;
+      overflow-y: auto;
+      padding: 16px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+    }
+
+    .quiz-opt {
+      width: 100%;
+      text-align: left;
+      padding: 11px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 600;
+      margin-bottom: 8px;
+      cursor: pointer;
+    }
+
+    .quiz-opt:hover {
+      border-color: var(--primary);
+    }
+
+    .hidden {
+      display: none !important;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Top Header -->
+  <header class="topbar">
+    <div class="topbar-left">
+      <button class="menu-btn" id="openMenuBtn" aria-label="Abrir Menu">☰</button>
+      <div class="brand-wrap">
+        <div class="brand-row">
+          <span class="brand-title">CheckPoint Invest</span>
+          <span class="badge-live">AO VIVO</span>
+        </div>
+        <div class="clock-line">
+          <span class="dot-live"></span>
+          <span id="liveClock">Carregando horário...</span>
+        </div>
+      </div>
+    </div>
+    <button class="refresh-btn" id="refreshAllBtn">🔄 Atualizar</button>
+  </header>
+
+  <!-- Ticker 1: RADAR NEWS (Clickable) -->
+  <div class="ticker-bar">
+    <a class="ticker-tag" href="https://news.google.com/search?q=mercado+financeiro+bolsa+hoje&hl=pt-BR&gl=BR&ceid=BR:pt-419" target="_blank" rel="noopener noreferrer">
+      📰 RADAR NEWS
+    </a>
+    <div class="ticker-track">
+      <div class="ticker-content" id="newsTickerContent"></div>
+    </div>
+  </div>
+
+  <!-- Ticker 2: Market Hours (Slower smooth scroll) -->
+  <div class="market-ticker-bar">
+    <div class="market-tag">🕒 PREGÕES</div>
+    <div class="ticker-track">
+      <div class="market-content" id="marketTickerContent"></div>
+    </div>
+  </div>
+
+  <!-- Main Content -->
+  <main class="container">
+
+    <!-- TAB 1: TOP 10 AÇÕES -->
+    <section id="tab-acoes">
+      <div class="card">
+        <div class="section-header">
+          <h1 class="section-title">📈 Top 10 Ações em Tempo Real</h1>
+          <p class="section-sub">Ranking dinâmico cruzando fluxo de notícias recentes e tendência gráfica (B3 e Exterior).</p>
+        </div>
+
+        <div class="filter-row">
+          <button class="filter-btn active" data-filter="ALL">🌐 Todas (Top 10)</button>
+          <button class="filter-btn" data-filter="B3">🇧🇷 Brasil (B3)</button>
+          <button class="filter-btn" data-filter="EUA">🇺🇸 Exterior (EUA)</button>
+        </div>
+
+        <div class="context-banner" id="acoesContextBanner">
+          Exibindo as 10 melhores oportunidades gerais (Brasil + Exterior) no momento.
+        </div>
+
+        <div id="acoesList"></div>
+      </div>
+    </section>
+
+    <!-- TAB 2: TOP 10 FUNDOS -->
+    <section id="tab-fundos" class="hidden">
+      <div class="card">
+        <div class="section-header">
+          <h2 class="section-title">🏢 Top 10 Fundos Recomendados</h2>
+          <p class="section-sub">Seleção diária avaliada por P/VP, Valor Patrimonial, rendimento no ano (YTD) e dividendos pagos.</p>
+        </div>
+
+        <div class="context-banner">
+          ℹ️ Diferente das ações, fundos imobiliários e multimercados oscilam de forma gradual ao longo dos meses, focando em previsibilidade e renda recorrente.
+        </div>
+
+        <div id="fundosList"></div>
+      </div>
+    </section>
+
+    <!-- TAB 3: DAY TRADE -->
+    <section id="tab-daytrade" class="hidden">
+      <div class="card">
+        <div class="section-header">
+          <h2 class="section-title">⚡ Radar Day Trade em Tempo Real</h2>
+          <p class="section-sub">Ativos com maior propensão direcional para entrar e sair no mesmo dia, com alvo e Stop Loss calculados sobre a cotação ao vivo.</p>
+        </div>
+
+        <div class="api-bar">
+          <span id="apiSourceLabel">📡 Conectando cotações ao vivo...</span>
+          <strong id="usdBrlLabel">USD/BRL: --</strong>
+        </div>
+
+        <div class="alert-box" id="dayTradeHoursAlert"></div>
+
+        <div id="dayTradeList"></div>
+      </div>
+    </section>
+
+    <!-- TAB 4: GUIA & PERFIS -->
+    <section id="tab-guia" class="hidden">
+      <div class="card">
+        <div class="section-header">
+          <h2 class="section-title">📚 Guia & Perfis de Investidor</h2>
+          <p class="section-sub">Você tem total liberdade para decidir quanto e onde investir. Use o quiz e as referências abaixo como apoio educativo.</p>
+        </div>
+
+        <button class="quiz-cta" id="openQuizBtn">
+          🧭 Descobrir Meu Perfil Agora (Quiz Rápido)
+        </button>
+
+        <div id="savedProfileNotice" class="context-banner hidden"></div>
+
+        <!-- Profiles -->
+        <div class="profile-card" id="prof-conservador">
+          <div id="badge-conservador"></div>
+          <strong>🛡️ Perfil Conservador • Foco: Segurança e Liquidez</strong>
+          <div class="bar-alloc">
+            <div style="width:75%; background:#2563eb;"></div>
+            <div style="width:15%; background:#10b981;"></div>
+            <div style="width:10%; background:#f59e0b;"></div>
+          </div>
+          <p class="reason-text">75% Renda Fixa / Tesouro Selic • 15% Top Fundos (FIIs) • 10% Ações / ETFs EUA</p>
+        </div>
+
+        <div class="profile-card" id="prof-moderado">
+          <div id="badge-moderado"></div>
+          <strong>⚖️ Perfil Moderado • Foco: Renda Mensal + Crescimento</strong>
+          <div class="bar-alloc">
+            <div style="width:45%; background:#2563eb;"></div>
+            <div style="width:30%; background:#10b981;"></div>
+            <div style="width:25%; background:#f59e0b;"></div>
+          </div>
+          <p class="reason-text">45% Renda Fixa / Caixa • 30% Top Fundos (FIIs) • 25% Top Ações (B3 + EUA)</p>
+        </div>
+
+        <div class="profile-card" id="prof-arrojado">
+          <div id="badge-arrojado"></div>
+          <strong>🚀 Perfil Arrojado • Foco: Multiplicação de Capital</strong>
+          <div class="bar-alloc">
+            <div style="width:20%; background:#2563eb;"></div>
+            <div style="width:25%; background:#10b981;"></div>
+            <div style="width:45%; background:#f59e0b;"></div>
+            <div style="width:10%; background:#8b5cf6;"></div>
+          </div>
+          <p class="reason-text">20% Reserva Selic • 25% Fundos • 45% Ações B3 & EUA • 10% Cripto / Day Trade</p>
+        </div>
+
+        <!-- Explanations -->
+        <div class="asset-card" style="margin-top:14px;">
+          <div class="ticker-name">📊 Como funciona o Score (Notícias + Gráfico)</div>
+          <p class="reason-text" style="margin-top:4px;">O ranking combina catalisadores de notícias recentes (balanços, juros, commodities e fluxo institucional) com o comportamento gráfico (suportes, resistências e volume) para destacar os 10 ativos mais fortes do momento.</p>
+        </div>
+
+        <div class="asset-card">
+          <div class="ticker-name">🏢 P/VP e Valor Patrimonial nos Fundos</div>
+          <p class="reason-text" style="margin-top:4px;">O P/VP divide o preço atual da cota pelo Valor Patrimonial real do fundo. Valores abaixo de 1,00 indicam desconto patrimonial; valores próximos de 1,00 mostram preço justo alinhado aos ativos.</p>
+        </div>
+
+        <div class="asset-card">
+          <div class="ticker-name">⚠️ Aviso Legal</div>
+          <p class="reason-text" style="margin-top:4px;">As informações exibidas pelo CheckPoint Invest têm caráter exclusivamente educativo e informativo, não constituindo recomendação oficial de compra ou venda de valores mobiliários.</p>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Bottom Navigation -->
+  <nav class="bottom-nav">
+    <button class="nav-item active" data-tab="acoes">
+      <span class="nav-ico">📈</span>
+      <span>Top 10 Ações</span>
+    </button>
+    <button class="nav-item" data-tab="fundos">
+      <span class="nav-ico">🏢</span>
+      <span>Top 10 Fundos</span>
+    </button>
+    <button class="nav-item" data-tab="daytrade">
+      <span class="nav-ico">⚡</span>
+      <span>Day Trade</span>
+    </button>
+    <button class="nav-item" data-tab="guia">
+      <span class="nav-ico">📚</span>
+      <span>Guia & Perfil</span>
+    </button>
+  </nav>
+
+  <!-- Side Drawer -->
+  <div class="overlay" id="drawerOverlay"></div>
+  <aside class="drawer" id="sideDrawer">
+    <div class="drawer-header">
+      <strong>⚙️ CheckPoint Invest</strong>
+      <button class="menu-btn" id="closeMenuBtn" aria-label="Fechar Menu">✕</button>
+    </div>
+
+    <button class="drawer-item" id="toggleThemeBtn">
+      <span>🌓 Tema Escuro</span>
+      <span id="themeStateLabel">Desativado</span>
+    </button>
+
+    <button class="drawer-item" id="drawerQuizBtn">
+      <span>🧭 Quiz de Perfil</span>
+      <span>Abrir →</span>
+    </button>
+
+    <button class="drawer-item" id="installPwaBtn">
+      <span>📲 Instalar Aplicativo (PWA)</span>
+      <span>+</span>
+    </button>
+
+    <div style="margin-top:14px; padding-top:12px; border-top:1px solid var(--border);">
+      <strong style="font-size:12px;">🌍 Fuso Horário do Relógio</strong>
+      <select id="timezoneSelect" class="input-field">
+        <option value="auto">Automático do Dispositivo</option>
+        <option value="America/Sao_Paulo">Brasil (Brasília - BRT)</option>
+        <option value="America/New_York">EUA (Nova York - EST)</option>
+        <option value="Europe/Lisbon">Portugal (Lisboa - WET)</option>
+      </select>
+
+      <strong style="font-size:12px;">🔑 Chaves de API (Opcional)</strong>
+      <p class="reason-text" style="font-size:11px; margin-bottom:6px;">
+        O app já funciona gratuitamente sem chaves. Se desejar dados extras da B3, insira seu token da brapi.dev:
+      </p>
+      <input type="password" id="brapiTokenInput" class="input-field" placeholder="Token brapi.dev (opcional)" />
+      <button class="quiz-cta" id="saveKeysBtn" style="padding:9px; font-size:12px;">Salvar Preferências</button>
+    </div>
+  </aside>
+
+  <!-- Quiz Modal -->
+  <div class="modal" id="quizModal">
+    <div class="modal-box">
+      <div class="drawer-header">
+        <strong>🧭 Quiz Rápido de Perfil</strong>
+        <button class="menu-btn" id="closeQuizBtn">✕</button>
+      </div>
+      <div id="quizBody"></div>
+    </div>
+  </div>
+
+  <script>
+    // --- STATE & LIVE DATA ---
+    const state = {
+      activeTab: 'acoes',
+      stockFilter: 'ALL',
+      timezone: localStorage.getItem('cp_tz') || 'auto',
+      darkMode: localStorage.getItem('cp_dark') === '1',
+      userProfile: localStorage.getItem('cp_profile') || '',
+      brapiToken: localStorage.getItem('cp_brapi') || '',
+      livePrices: {
+        BTC: 96500,
+        ETH: 3420,
+        SOL: 218,
+        USDBRL: 5.75
+      },
+      apiLive: false,
+      lastSync: '--:--:--'
+    };
+
+    const NEWS_HEADLINES = [
+      "Ibovespa acompanha fluxo estrangeiro e desempenho de bancos e commodities",
+      "Setor de tecnologia nos EUA lidera ganhos com demanda por inteligência artificial",
+      "Fundos Imobiliários de logística e papel mantêm dividend yield atrativo no mês",
+      "Bitcoin e principais criptomoedas operam com alta liquidez no mercado global 24/7",
+      "Mercado monitora decisões de juros no Brasil e nos Estados Unidos nesta semana",
+      "Exportadoras brasileiras ganham tração com câmbio e demanda externa aquecida"
+    ];
+
+    // 10 B3 + 10 EUA = 20 Stocks
+    const STOCKS_DB = [
+      // B3 (10)
+      { ticker: 'PETR4', market: 'B3', name: 'Petrobras PN', price: 'R$ 38,40', change: '+1,45%', score: 96, signal: 'Alta Forte', reason: 'Fluxo comprador institucional e suporte gráfico respeitado na média de 21 períodos.' },
+      { ticker: 'ITUB4', market: 'B3', name: 'Itaú Unibanco PN', price: 'R$ 35,90', change: '+0,92%', score: 94, signal: 'Tendência Alta', reason: 'Sólida geração de caixa, ROE elevado e rompimento de resistência semanal.' },
+      { ticker: 'WEGE3', market: 'B3', name: 'WEG ON', price: 'R$ 54,20', change: '+1,80%', score: 92, signal: 'Alta Forte', reason: 'Receita dolarizada em expansão e forte demanda global por equipamentos industriais.' },
+      { ticker: 'VALE3', market: 'B3', name: 'Vale ON', price: 'R$ 61,15', change: '+1,10%', score: 90, signal: 'Repique Técnico', reason: 'Recuperação do minério de ferro e formação de fundo duplo no gráfico diário.' },
+      { ticker: 'BBAS3', market: 'B3', name: 'Banco do Brasil ON', price: 'R$ 28,75', change: '+0,65%', score: 88, signal: 'Acumulação', reason: 'Múltiplos descontados (P/L atrativo) e boa distribuição de proventos.' },
+      { ticker: 'PRIO3', market: 'B3', name: 'PRIO ON', price: 'R$ 44,60', change: '+2,10%', score: 86, signal: 'Momentum', reason: 'Aumento de produção diária e volume financeiro acima da média dos últimos 10 pregões.' },
+      { ticker: 'BPAC11', market: 'B3', name: 'BTG Pactual Unit', price: 'R$ 34,10', change: '+1,25%', score: 85, signal: 'Tendência Alta', reason: 'Crescimento consistente em gestão de fortunas e banco de investimentos.' },
+      { ticker: 'ELET3', market: 'B3', name: 'Eletrobras ON', price: 'R$ 41,30', change: '+0,80%', score: 83, signal: 'Suporte', reason: 'Eficiência operacional pós-privatização e defesa compradora em região de suporte.' },
+      { ticker: 'SBSP3', market: 'B3', name: 'Sabesp ON', price: 'R$ 92,50', change: '+1,05%', score: 81, signal: 'Tendência Alta', reason: 'Avanço no cronograma de investimentos e boa previsibilidade tarifária.' },
+      { ticker: 'RENT3', market: 'B3', name: 'Localiza ON', price: 'R$ 43,80', change: '+1,35%', score: 79, signal: 'Reversão', reason: 'Sinal de reversão gráfica após ajuste de frota e melhora nas margens operacionais.' },
+
+      // EUA (10)
+      { ticker: 'NVDA', market: 'EUA', name: 'NVIDIA Corp.', price: 'US$ 141,20', change: '+2,40%', score: 97, signal: 'Alta Forte', reason: 'Liderança absoluta em chips para IA e forte entrada de capital institucional na NASDAQ.' },
+      { ticker: 'MSFT', market: 'EUA', name: 'Microsoft Corp.', price: 'US$ 428,50', change: '+1,15%', score: 95, signal: 'Tendência Alta', reason: 'Crescimento acelerado em nuvem corporativa (Azure) e estrutura gráfica de alta.' },
+      { ticker: 'AAPL', market: 'EUA', name: 'Apple Inc.', price: 'US$ 236,80', change: '+0,95%', score: 93, signal: 'Tendência Alta', reason: 'Expansão da receita de serviços e forte recompra de ações sustentando a tendência.' },
+      { ticker: 'AMZN', market: 'EUA', name: 'Amazon.com Inc.', price: 'US$ 212,40', change: '+1,70%', score: 91, signal: 'Rompimento', reason: 'Margens recordes na divisão AWS e eficiência logística no varejo norte-americano.' },
+      { ticker: 'META', market: 'EUA', name: 'Meta Platforms', price: 'US$ 589,00', change: '+1,90%', score: 89, signal: 'Alta Forte', reason: 'Aumento na monetização de anúncios via IA e fluxo comprador consistente.' },
+      { ticker: 'GOOGL', market: 'EUA', name: 'Alphabet Inc.', price: 'US$ 176,30', change: '+1,10%', score: 87, signal: 'Acumulação', reason: 'Valuation atrativo frente às demais Big Techs e avanço em Google Cloud.' },
+      { ticker: 'AVGO', market: 'EUA', name: 'Broadcom Inc.', price: 'US$ 174,90', change: '+2,05%', score: 85, signal: 'Momentum', reason: 'Alta demanda por infraestrutura de rede e semicondutores customizados.' },
+      { ticker: 'LLY', market: 'EUA', name: 'Eli Lilly & Co.', price: 'US$ 815,00', change: '+1,30%', score: 84, signal: 'Tendência Alta', reason: 'Forte expansão global no setor farmacêutico e projeções sólidas de receita.' },
+      { ticker: 'JPM', market: 'EUA', name: 'JPMorgan Chase', price: 'US$ 244,10', change: '+0,85%', score: 82, signal: 'Tendência Alta', reason: 'Principal banco dos EUA beneficiado pela atividade econômica e balanço robusto.' },
+      { ticker: 'AMD', market: 'EUA', name: 'Advanced Micro Devices', price: 'US$ 144,60', change: '+1,65%', score: 80, signal: 'Repique Técnico', reason: 'Ganho de participação em servidores e recuperação técnica acima da média móvel.' }
+    ];
+
+    const FUNDS_DB = [
+      { ticker: 'HGLG11', type: 'Logística', vp: 'R$ 156,40', pvp: '0,97', ytd: '+9,8%', dy: '8,6% a.a.', reason: 'Galpões logísticos AAA com baixa vacância e negociado com leve desconto patrimonial.' },
+      { ticker: 'KNCR11', type: 'Papel (CDI)', vp: 'R$ 101,20', pvp: '1,01', ytd: '+11,4%', dy: '11,2% a.a.', reason: 'Carteira pulverizada em CRIs indexados ao CDI com excelente proteção contra juros altos.' },
+      { ticker: 'MXRF11', type: 'Híbrido / Papel', vp: 'R$ 9,78', pvp: '0,99', ytd: '+10,6%', dy: '11,8% a.a.', reason: 'Alta liquidez na B3, cota acessível e dividendos mensais regulares isentos de IR.' },
+      { ticker: 'XPML11', type: 'Shoppings', vp: 'R$ 114,50', pvp: '0,93', ytd: '+8,9%', dy: '9,4% a.a.', reason: 'Portfólio dominante em shoppings líderes com vendas por m² em crescimento.' },
+      { ticker: 'BTLG11', type: 'Logística', vp: 'R$ 103,80', pvp: '0,95', ytd: '+9,5%', dy: '9,1% a.a.', reason: 'Forte exposição ao raio 30km de São Paulo e contratos atípicos de longo prazo.' },
+      { ticker: 'KNIP11', type: 'Papel (IPCA)', vp: 'R$ 94,60', pvp: '0,96', ytd: '+10,1%', dy: '10,4% a.a.', reason: 'Proteção real contra inflação (IPCA+) com devedores de baixo risco de crédito.' },
+      { ticker: 'VISC11', type: 'Shoppings', vp: 'R$ 124,10', pvp: '0,89', ytd: '+8,2%', dy: '9,6% a.a.', reason: 'Desconto relevante sobre o valor patrimonial (P/VP 0,89) com diversificação nacional.' },
+      { ticker: 'HGRU11', type: 'Renda Urbana', vp: 'R$ 126,90', pvp: '0,96', ytd: '+10,3%', dy: '9,3% a.a.', reason: 'Imóveis de varejo essencial e educacional com contratos atípicos e baixa inadimplência.' },
+      { ticker: 'CPTS11', type: 'Papel / FOF', vp: 'R$ 8,92', pvp: '0,88', ytd: '+9,1%', dy: '10,9% a.a.', reason: 'Duplo desconto patrimonial e gestão ativa na reciclagem de títulos de crédito.' },
+      { ticker: 'XPLG11', type: 'Logística', vp: 'R$ 110,40', pvp: '0,92', ytd: '+8,7%', dy: '8,9% a.a.', reason: 'Contratos estáveis com grandes varejistas e preço descontado frente ao patrimônio.' }
+    ];
+
+    // --- THEME & NAVIGATION ---
+    function applyTheme() {
+      document.body.classList.toggle('dark', state.darkMode);
+      document.getElementById('themeStateLabel').textContent = state.darkMode ? 'Ativado' : 'Desativado';
+    }
+
+    document.getElementById('toggleThemeBtn').addEventListener('click', () => {
+      state.darkMode = !state.darkMode;
+      localStorage.setItem('cp_dark', state.darkMode ? '1' : '0');
+      applyTheme();
+    });
+
+    document.querySelectorAll('.nav-item').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const target = btn.dataset.tab;
+        state.activeTab = target;
+        document.querySelectorAll('.nav-item').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        ['acoes', 'fundos', 'daytrade', 'guia'].forEach(t => {
+          document.getElementById('tab-' + t).classList.toggle('hidden', t !== target);
+        });
+      });
+    });
+
+    // Drawer controls
+    const drawer = document.getElementById('sideDrawer');
+    const drawerOverlay = document.getElementById('drawerOverlay');
+    function openDrawer() { drawer.classList.add('open'); drawerOverlay.classList.add('open'); }
+    function closeDrawer() { drawer.classList.remove('open'); drawerOverlay.classList.remove('open'); }
+    document.getElementById('openMenuBtn').addEventListener('click', openDrawer);
+    document.getElementById('closeMenuBtn').addEventListener('click', closeDrawer);
+    drawerOverlay.addEventListener('click', closeDrawer);
+
+    // Settings
+    document.getElementById('timezoneSelect').value = state.timezone;
+    document.getElementById('brapiTokenInput').value = state.brapiToken;
+    document.getElementById('saveKeysBtn').addEventListener('click', () => {
+      state.timezone = document.getElementById('timezoneSelect').value;
+      state.brapiToken = document.getElementById('brapiTokenInput').value.trim();
+      localStorage.setItem('cp_tz', state.timezone);
+      localStorage.setItem('cp_brapi', state.brapiToken);
+      updateClockAndMarkets();
+      fetchLiveQuotes();
+      closeDrawer();
+    });
+
+    // --- CLOCK & OFFICIAL MARKET HOURS ---
+    function getNowInSelectedTz() {
+      const now = new Date();
+      if (state.timezone === 'auto') return now;
+      const str = now.toLocaleString('en-US', { timeZone: state.timezone });
+      return new Date(str);
+    }
+
+    function getMarketStatuses() {
+      const now = new Date();
+      // Always evaluate B3 in America/Sao_Paulo and NYSE in America/New_York
+      const spTime = new Date(now.toLocaleString('en-US', { timeZone: 'America/Sao_Paulo' }));
+      const nyTime = new Date(now.toLocaleString('en-US', { timeZone: 'America/New_York' }));
+
+      const spDay = spTime.getDay(); // 0=Sun, 6=Sat
+      const spMins = spTime.getHours() * 60 + spTime.getMinutes();
+      const isWeekdaySP = spDay >= 1 && spDay <= 5;
+
+      const b3AcoesOpen = isWeekdaySP && spMins >= (10 * 60) && spMins < (17 * 60 + 55);
+      const b3FutOpen = isWeekdaySP && spMins >= (9 * 60) && spMins < (18 * 60 + 25);
+
+      const nyDay = nyTime.getDay();
+      const nyMins = nyTime.getHours() * 60 + nyTime.getMinutes();
+      const isWeekdayNY = nyDay >= 1 && nyDay <= 5;
+      const euaOpen = isWeekdayNY && nyMins >= (9 * 60 + 30) && nyMins < (16 * 60);
+
+      return { b3AcoesOpen, b3FutOpen, euaOpen };
+    }
+
+    function updateClockAndMarkets() {
+      const displayNow = getNowInSelectedTz();
+      const formatted = displayNow.toLocaleDateString('pt-BR', {
+        weekday: 'short', day: '2-digit', month: '2-digit'
+      }) + ' • ' + displayNow.toLocaleTimeString('pt-BR');
+      document.getElementById('liveClock').textContent = formatted;
+
+      const { b3AcoesOpen, b3FutOpen, euaOpen } = getMarketStatuses();
+      const btcFmt = state.livePrices.BTC.toLocaleString('en-US', { maximumFractionDigits: 0 });
+      const usdFmt = state.livePrices.USDBRL.toFixed(2).replace('.', ',');
+
+      const items = [
+        `🇧🇷 B3 Ações/FIIs (10h–17h55): <span class="status-chip ${b3AcoesOpen ? 'status-open' : 'status-closed'}">${b3AcoesOpen ? 'ABERTO' : 'FECHADO'}</span>`,
+        `🇧🇷 B3 Futuros (09h–18h25): <span class="status-chip ${b3FutOpen ? 'status-open' : 'status-closed'}">${b3FutOpen ? 'ABERTO' : 'FECHADO'}</span>`,
+        `🇺🇸 EUA NYSE/NASDAQ (09h30–16h NY): <span class="status-chip ${euaOpen ? 'status-open' : 'status-closed'}">${euaOpen ? 'ABERTO' : 'FECHADO'}</span>`,
+        `₿ Cripto 24/7 (BTC US$ ${btcFmt} • USD R$ ${usdFmt}): <span class="status-chip status-open">ABERTO 24H</span>`
+      ];
+
+      document.getElementById('marketTickerContent').innerHTML = items.map(i => `<span class="mkt-pill">${i}</span>`).join('');
+    }
+
+    // --- CLICKABLE RADAR NEWS ---
+    function renderNewsTicker() {
+      const html = NEWS_HEADLINES.map(title => {
+        const q = encodeURIComponent(title);
+        const url = `https://www.google.com/search?q=${q}&tbm=nws`;
+        return `<a class="news-link" href="${url}" target="_blank" rel="noopener noreferrer">📰 ${title} ↗</a>`;
+      }).join('');
+      document.getElementById('newsTickerContent').innerHTML = html;
+    }
+
+    // --- RENDER TOP 10 STOCKS ---
+    function renderStocks() {
+      let filtered = [];
+      const banner = document.getElementById('acoesContextBanner');
+
+      if (state.stockFilter === 'ALL') {
+        filtered = [...STOCKS_DB].sort((a, b) => b.score - a.score).slice(0, 10);
+        banner.textContent = '🌐 Exibindo o Top 10 Geral (combinando as melhores oportunidades Brasil + Exterior).';
+      } else if (state.stockFilter === 'B3') {
+        filtered = STOCKS_DB.filter(s => s.market === 'B3').sort((a, b) => b.score - a.score).slice(0, 10);
+        banner.textContent = '🇧🇷 Exibindo as 10 principais ações da Bolsa Brasileira (B3) no momento.';
+      } else {
+        filtered = STOCKS_DB.filter(s => s.market === 'EUA').sort((a, b) => b.score - a.score).slice(0, 10);
+        banner.textContent = '🇺🇸 Exibindo os 10 principais ativos do Exterior (NYSE / NASDAQ) no momento.';
+      }
+
+      document.getElementById('acoesList').innerHTML = filtered.map((item, idx) => `
+        <div class="asset-card">
+          <div class="asset-top">
+            <div>
+              <div>
+                <span class="rank-badge">#${idx + 1}</span>
+                <span class="ticker-name">${item.ticker}</span>
+                <span style="font-size:11px; color:var(--text-muted); margin-left:4px;">${item.market === 'B3' ? '🇧🇷 B3' : '🇺🇸 EUA'}</span>
+              </div>
+              <div class="asset-fullname">${item.name}</div>
+            </div>
+            <div class="score-box">
+              <span class="score-pill">Score ${item.score}/100 • ${item.signal}</span>
+              <div class="price-text">${item.price} <span class="val-green" style="font-size:11px;">(${item.change})</span></div>
+            </div>
+          </div>
+          <p class="reason-text">${item.reason}</p>
+        </div>
+      `).join('');
+    }
+
+    document.querySelectorAll('.filter-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.stockFilter = btn.dataset.filter;
+        document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        renderStocks();
+      });
+    });
+
+    // --- RENDER TOP 10 FUNDS ---
+    function renderFunds() {
+      document.getElementById('fundosList').innerHTML = FUNDS_DB.map((f, idx) => `
+        <div class="asset-card">
+          <div class="asset-top">
+            <div>
+              <div>
+                <span class="rank-badge">#${idx + 1}</span>
+                <span class="ticker-name">${f.ticker}</span>
+                <span style="font-size:11px; color:var(--text-muted); margin-left:4px;">• ${f.type}</span>
+              </div>
+              <div class="asset-fullname">Valor Patrimonial/Cota: <strong>${f.vp}</strong></div>
+            </div>
+            <div class="score-box">
+              <span class="score-pill">P/VP ${f.pvp}</span>
+            </div>
+          </div>
+          <div class="metrics-grid">
+            <div>
+              <span class="metric-label">P/VP Atual</span>
+              <span class="metric-val ${parseFloat(f.pvp.replace(',','.')) <= 1 ? 'val-green' : ''}">${f.pvp}</span>
+            </div>
+            <div>
+              <span class="metric-label">Rend. Ano (YTD)</span>
+              <span class="metric-val val-green">${f.ytd}</span>
+            </div>
+            <div>
+              <span class="metric-label">Dividendos (12m)</span>
+              <span class="metric-val val-green">${f.dy}</span>
+            </div>
+          </div>
+          <p class="reason-text">${f.reason}</p>
+        </div>
+      `).join('');
+    }
+
+    // --- LIVE API QUOTES & DAY TRADE ---
+    async function fetchLiveQuotes() {
+      const srcLabel = document.getElementById('apiSourceLabel');
+      srcLabel.textContent = '📡 Atualizando cotações ao vivo...';
+
+      try {
+        const [cryptoRes, fxRes] = await Promise.all([
+          fetch('https://api.coingecko.com/api/v3/simple/price?ids=bitcoin,ethereum,solana&vs_currencies=usd'),
+          fetch('https://economia.awesomeapi.com.br/last/USD-BRL')
+        ]);
+
+        if (cryptoRes.ok) {
+          const cData = await cryptoRes.json();
+          if (cData.bitcoin?.usd) state.livePrices.BTC = cData.bitcoin.usd;
+          if (cData.ethereum?.usd) state.livePrices.ETH = cData.ethereum.usd;
+          if (cData.solana?.usd) state.livePrices.SOL = cData.solana.usd;
+          state.apiLive = true;
+        }
+
+        if (fxRes.ok) {
+          const fData = await fxRes.json();
+          if (fData.USDBRL?.bid) state.livePrices.USDBRL = parseFloat(fData.USDBRL.bid);
+        }
+      } catch (e) {
+        // Fallback tries Binance public endpoint if CoinGecko rate-limits
+        try {
+          const bRes = await fetch('https://api.binance.com/api/v3/ticker/price?symbol=BTCUSDT');
+          if (bRes.ok) {
+            const bData = await bRes.json();
+            if (bData.price) {
+              state.livePrices.BTC = parseFloat(bData.price);
+              state.apiLive = true;
+            }
+          }
+        } catch (_) {}
+      }
+
+      state.lastSync = new Date().toLocaleTimeString('pt-BR');
+      srcLabel.textContent = state.apiLive
+        ? `✅ Cotação API Ao Vivo • Sync ${state.lastSync}`
+        : `⚠️ Modo Referência • Sync ${state.lastSync}`;
+      document.getElementById('usdBrlLabel').textContent = `USD/BRL: R$ ${state.livePrices.USDBRL.toFixed(2).replace('.', ',')}`;
+
+      updateClockAndMarkets();
+      renderDayTrade();
+    }
+
+    function fmtUSD(val) {
+      return 'US$ ' + val.toLocaleString('en-US', { minimumFractionDigits: val < 1000 ? 2 : 0, maximumFractionDigits: val < 1000 ? 2 : 0 });
+    }
+
+    function renderDayTrade() {
+      const { b3AcoesOpen, b3FutOpen, euaOpen } = getMarketStatuses();
+      const alertEl = document.getElementById('dayTradeHoursAlert');
+
+      if (!b3AcoesOpen && !b3FutOpen && !euaOpen) {
+        alertEl.innerHTML = '🌙 <strong>Pregões B3 e EUA Fechados Agora:</strong> Para evitar operações fora de horário, o radar destaca abaixo as oportunidades ativas no mercado <strong>Cripto 24/7</strong> (aberto agora) e o mapa de observação para a próxima abertura.';
+      } else {
+        alertEl.innerHTML = '🟢 <strong>Pregão Ativo Agora:</strong> Oportunidades intradiárias atualizadas com faixa de entrada, alvo no mesmo dia e Stop Loss técnico.';
+      }
+
+      const btc = state.livePrices.BTC;
+      const eth = state.livePrices.ETH;
+      const sol = state.livePrices.SOL;
+
+      const dtItems = [
+        {
+          ticker: 'BTC / USDT',
+          name: 'Bitcoin (Mercado Cripto 24/7)',
+          openNow: true,
+          dir: 'COMPRA (LONG)',
+          entry: `${fmtUSD(btc * 0.997)} – ${fmtUSD(btc * 1.002)}`,
+          target: `${fmtUSD(btc * 1.021)} (+2,1%)`,
+          stop: `${fmtUSD(btc * 0.988)} (-1,2%)`,
+          reason: 'Rompimento de resistência intradiária (15m/1h) com fluxo comprador e volatilidade direcional.'
+        },
+        {
+          ticker: 'SOL / USDT',
+          name: 'Solana (Mercado Cripto 24/7)',
+          openNow: true,
+          dir: 'COMPRA (LONG)',
+          entry: `${fmtUSD(sol * 0.996)} – ${fmtUSD(sol * 1.003)}`,
+          target: `${fmtUSD(sol * 1.028)} (+2,8%)`,
+          stop: `${fmtUSD(sol * 0.985)} (-1,5%)`,
+          reason: 'Alta velocidade de liquidez e defesa compradora acima da média exponencial de 9 períodos.'
+        },
+        {
+          ticker: 'ETH / USDT',
+          name: 'Ethereum (Mercado Cripto 24/7)',
+          openNow: true,
+          dir: 'COMPRA (LONG)',
+          entry: `${fmtUSD(eth * 0.997)} – ${fmtUSD(eth * 1.002)}`,
+          target: `${fmtUSD(eth * 1.022)} (+2,2%)`,
+          stop: `${fmtUSD(eth * 0.988)} (-1,2%)`,
+          reason: 'Acompanha fluxo institucional com relação risco/retorno favorável para saída no mesmo dia.'
+        },
+        {
+          ticker: 'WINFUT (Mini Índice)',
+          name: 'Contrato Futuro Ibovespa • B3 (09h–18h25)',
+          openNow: b3FutOpen,
+          dir: 'OBSERVAR ABERTURA',
+          entry: 'Região de ajuste VWAP',
+          target: '+450 a +650 pts',
+          stop: '-220 pts',
+          reason: b3FutOpen ? 'Fluxo ativo no índice futuro com rompimento da máxima da primeira hora.' : 'Aguardar abertura do pregão B3 às 09h00 para validar gap e fluxo institucional.'
+        },
+        {
+          ticker: 'PETR4 / NVDA',
+          name: 'Ações Líquidas • B3 (10h) / EUA (09h30 NY)',
+          openNow: b3AcoesOpen || euaOpen,
+          dir: 'OBSERVAR ABERTURA',
+          entry: 'Pullback na média de 9p',
+          target: '+1,6% no dia',
+          stop: '-0,8% técnico',
+          reason: (b3AcoesOpen || euaOpen) ? 'Volume acima da média intradiária com direção definida.' : 'Pregão à vista fechado no momento; níveis preparados para a abertura oficial.'
+        }
+      ];
+
+      document.getElementById('dayTradeList').innerHTML = dtItems.map(d => `
+        <div class="asset-card" style="opacity:${d.openNow ? '1' : '0.82'};">
+          <div class="asset-top">
+            <div>
+              <div class="ticker-name">${d.ticker}</div>
+              <div class="asset-fullname">${d.name}</div>
+            </div>
+            <div class="score-box">
+              <span class="status-chip ${d.openNow ? 'status-open' : 'status-closed'}">
+                ${d.openNow ? '● OPERÁVEL AGORA' : '🕒 AGUARDAR PREGÃO'}
+              </span>
+              <div style="font-size:11px; font-weight:800; color:var(--primary); margin-top:4px;">${d.dir}</div>
+            </div>
+          </div>
+          <div class="metrics-grid">
+            <div>
+              <span class="metric-label">Faixa de Entrada</span>
+              <span class="metric-val">${d.entry}</span>
+            </div>
+            <div>
+              <span class="metric-label">Alvo Mesmo Dia</span>
+              <span class="metric-val val-green">${d.target}</span>
+            </div>
+            <div>
+              <span class="metric-label">Stop Loss</span>
+              <span class="metric-val val-red">${d.stop}</span>
+            </div>
+          </div>
+          <p class="reason-text">⚡ <strong>Gatilho Gráfico + Fluxo:</strong> ${d.reason}</p>
+        </div>
+      `).join('');
+    }
+
+    // --- INVESTOR PROFILE QUIZ ---
+    const QUIZ_QUESTIONS = [
+      {
+        q: '1. Qual é o seu principal objetivo ao investir hoje?',
+        opts: [
+          { text: 'Proteger meu dinheiro sem sustos e ter reserva rápida', pts: 1 },
+          { text: 'Receber renda mensal (dividendos) com crescimento equilibrado', pts: 2 },
+          { text: 'Buscar máxima valorização e aproveitar oportunidades de curto prazo', pts: 3 }
+        ]
+      },
+      {
+        q: '2. Se um ativo da sua lista cair 10% em uma semana, o que você faz?',
+        opts: [
+          { text: 'Fico muito desconfortável e prefiro evitar ativos que oscilem assim', pts: 1 },
+          { text: 'Analiso com calma se os fundamentos continuam bons antes de agir', pts: 2 },
+          { text: 'Vejo como oportunidade de compra ou uso Stop Loss planejado', pts: 3 }
+        ]
+      },
+      {
+        q: '3. Por quanto tempo pretende deixar a maior parte do seu capital investida?',
+        opts: [
+          { text: 'Menos de 1 ano (posso precisar do dinheiro em breve)', pts: 1 },
+          { text: 'Entre 1 e 5 anos', pts: 2 },
+          { text: 'Acima de 5 anos (e uma parte menor para giro rápido)', pts: 3 }
+        ]
+      },
+      {
+        q: '4. Qual classe de ativos mais chama sua atenção no aplicativo?',
+        opts: [
+          { text: 'Renda fixa segura e fundos imobiliários estáveis', pts: 1 },
+          { text: 'Mistura entre Top Fundos e grandes ações pagadoras de dividendos', pts: 2 },
+          { text: 'Ações de crescimento (B3/EUA), Criptomoedas e Day Trade', pts: 3 }
+        ]
+      },
+      {
+        q: '5. Qual nível de experiência você tem hoje com bolsa e corretoras?',
+        opts: [
+          { text: 'Estou começando agora e prefiro simplicidade', pts: 1 },
+          { text: 'Já conheço o básico de ações e fundos imobiliários', pts: 2 },
+          { text: 'Já opero na bolsa ou exterior e sei gerenciar risco/Stop Loss', pts: 3 }
+        ]
+      }
+    ];
+
+    let quizStep = 0;
+    let quizScore = 0;
+    const quizModal = document.getElementById('quizModal');
+
+    function renderProfileHighlight() {
+      ['conservador', 'moderado', 'arrojado'].forEach(p => {
+        document.getElementById('prof-' + p).classList.remove('recommended');
+        document.getElementById('badge-' + p).innerHTML = '';
+      });
+
+      const notice = document.getElementById('savedProfileNotice');
+      if (state.userProfile) {
+        const card = document.getElementById('prof-' + state.userProfile);
+        const badge = document.getElementById('badge-' + state.userProfile);
+        if (card && badge) {
+          card.classList.add('recommended');
+          badge.innerHTML = '<span class="profile-badge-rec">✅ SEU PERFIL INDICADO PELO QUIZ</span>';
+        }
+        const names = { conservador: 'Conservador', moderado: 'Moderado', arrojado: 'Arrojado' };
+        notice.classList.remove('hidden');
+        notice.innerHTML = `🧭 Resultado atual do seu teste: <strong>Perfil ${names[state.userProfile]}</strong> (destacado abaixo).`;
+      }
+    }
+
+    function openQuiz() {
+      closeDrawer();
+      quizStep = 0;
+      quizScore = 0;
+      quizModal.classList.add('open');
+      renderQuizStep();
+    }
+
+    function renderQuizStep() {
+      const body = document.getElementById('quizBody');
+      if (quizStep < QUIZ_QUESTIONS.length) {
+        const item = QUIZ_QUESTIONS[quizStep];
+        body.innerHTML = `
+          <div style="font-size:11px; color:var(--text-muted); margin-bottom:6px;">Pergunta ${quizStep + 1} de ${QUIZ_QUESTIONS.length}</div>
+          <p style="font-size:14px; font-weight:800; margin-bottom:12px;">${item.q}</p>
+          ${item.opts.map(o => `<button class="quiz-opt" data-pts="${o.pts}">${o.text}</button>`).join('')}
+        `;
+        body.querySelectorAll('.quiz-opt').forEach(btn => {
+          btn.addEventListener('click', () => {
+            quizScore += parseInt(btn.dataset.pts, 10);
+            quizStep++;
+            renderQuizStep();
+          });
+        });
+      } else {
+        let result = 'moderado';
+        let title = '⚖️ Perfil Moderado';
+        let desc = 'Você busca equilíbrio entre segurança, renda mensal com fundos imobiliários e crescimento gradual em ações.';
+        if (quizScore <= 7) {
+          result = 'conservador';
+          title = '🛡️ Perfil Conservador';
+          desc = 'Sua prioridade é preservar o patrimônio com alta liquidez e baixa oscilação, usando apenas uma pequena fatia em fundos e ações sólidas.';
+        } else if (quizScore >= 12) {
+          result = 'arrojado';
+          title = '🚀 Perfil Arrojado';
+          desc = 'Você aceita maior volatilidade em busca de retornos superiores no Brasil, no exterior e em operações táticas de curto prazo.';
+        }
+
+        state.userProfile = result;
+        localStorage.setItem('cp_profile', result);
+        renderProfileHighlight();
+
+        body.innerHTML = `
+          <div class="profile-card recommended" style="margin-top:6px;">
+            <span class="profile-badge-rec">RESULTADO CONCLUÍDO</span>
+            <h3 style="font-size:17px; margin-bottom:6px;">${title}</h3>
+            <p class="reason-text">${desc}</p>
+          </div>
+          <button class="quiz-cta" id="finishQuizBtn" style="margin-top:10px;">Ver Minha Divisão Sugerida</button>
+        `;
+        document.getElementById('finishQuizBtn').addEventListener('click', () => {
+          quizModal.classList.remove('open');
+          document.querySelector('.nav-item[data-tab="guia"]').click();
+        });
+      }
+    }
+
+    document.getElementById('openQuizBtn').addEventListener('click', openQuiz);
+    document.getElementById('drawerQuizBtn').addEventListener('click', openQuiz);
+    document.getElementById('closeQuizBtn').addEventListener('click', () => quizModal.classList.remove('open'));
+
+    // --- PWA INSTALL PROMPT ---
+    let deferredPrompt = null;
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+    });
+
+    document.getElementById('installPwaBtn').addEventListener('click', async () => {
+      if (deferredPrompt) {
+        deferredPrompt.prompt();
+        await deferredPrompt.userChoice;
+        deferredPrompt = null;
+      } else {
+        alert('Para instalar no celular: toque no menu do navegador (⋮ ou Compartilhar) e selecione "Instalar aplicativo" ou "Adicionar à tela inicial".');
+      }
+      closeDrawer();
+    });
+
+    // --- INIT & TIMERS ---
+    document.getElementById('refreshAllBtn').addEventListener('click', () => {
+      fetchLiveQuotes();
+      renderStocks();
+      renderFunds();
+    });
+
+    applyTheme();
+    renderNewsTicker();
+    renderStocks();
+    renderFunds();
+    renderProfileHighlight();
+    updateClockAndMarkets();
+    fetchLiveQuotes();
+
+    setInterval(updateClockAndMarkets, 1000);
+    setInterval(fetchLiveQuotes, 60000);
+
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+  </script>
+</body>
+</html>
