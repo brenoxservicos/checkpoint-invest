@@ -141,22 +141,63 @@ async function fetchBrapiQuotes(token) {
   return quoteMap;
 }
 
+function decodeXmlEntities(str) {
+  return str
+    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
+    .replace(/&amp;/g, '&')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .trim();
+}
+
+function filterValidHeadlines(rawTitles) {
+  const seen = new Set();
+  const out = [];
+  for (const raw of rawTitles) {
+    const clean = decodeXmlEntities(String(raw || '')).replace(/\s+/g, ' ');
+    const lower = clean.toLowerCase();
+    if (clean.length < 12 || seen.has(lower)) continue;
+    if (BLOCKED_NEWS.some(bad => lower.includes(bad))) continue;
+    seen.add(lower);
+    out.push(clean);
+    if (out.length >= 10) break;
+  }
+  return out;
+}
+
 async function fetchMarketHeadlines() {
-  const rssUrl = encodeURIComponent(
-    'https://news.google.com/rss/search?q=(Ibovespa+OR+B3+OR+Petrobras+OR+Vale+OR+Ita%C3%BA+OR+WEG+OR+Selic)&hl=pt-BR&gl=BR&ceid=BR:pt-419'
-  );
+  const query = encodeURIComponent('(Ibovespa OR B3 OR Petrobras OR Vale OR Itaú OR WEG OR Selic) when:2d');
+  const rssDirectUrl = `https://news.google.com/rss/search?q=${query}&hl=pt-BR&gl=BR&ceid=BR:pt-419`;
+
   try {
-    const res = await fetch(`https://api.rss2json.com/v1/api.json?rss_url=${rssUrl}`);
+    const res = await fetch(rssDirectUrl, {
+      headers: {
+        'User-Agent': 'Mozilla/5.0 CheckPointInvest/1.0',
+        'Accept': 'application/rss+xml, application/xml, text/xml'
+      }
+    });
+    if (res.ok) {
+      const xml = await res.text();
+      const itemBlocks = xml.match(/<item>([\s\S]*?)<\/item>/gi) || [];
+      const titles = itemBlocks
+        .map(block => {
+          const m = block.match(/<title>([\s\S]*?)<\/title>/i);
+          return m ? m[1] : '';
+        });
+      const filtered = filterValidHeadlines(titles);
+      if (filtered.length > 0) return filtered;
+    }
+  } catch (_) {}
+
+  try {
+    const fallbackUrl = `https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(rssDirectUrl)}`;
+    const res = await fetch(fallbackUrl);
     if (!res.ok) return [];
     const json = await res.json();
     if (!Array.isArray(json.items)) return [];
-    return json.items
-      .filter(n => {
-        const t = (n.title || '').toLowerCase();
-        return t.length > 10 && !BLOCKED_NEWS.some(bad => t.includes(bad));
-      })
-      .slice(0, 10)
-      .map(n => n.title);
+    return filterValidHeadlines(json.items.map(n => n.title));
   } catch (_) {
     return [];
   }
@@ -170,7 +211,7 @@ async function rankWithGemini(candidates, headlines, apiKey) {
     };
   }
 
-  const prompt = `Você é um motor quantitativo de triagem da B3. Avalie os 10 candidatos abaixo com base nos indicadores e manchetes do dia.
+  const prompt = `Você é um motor quantitativo de triagem da B3. Avalie os 10 candidatos abaixo com base nos indicadores e manchetes recentes.
 Penalize notícias negativas reais para a empresa e ignore manchetes sem relação com o ativo.
 
 MANCHETES:
@@ -184,7 +225,7 @@ Responda APENAS com um JSON válido:
 
   try {
     const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -212,7 +253,7 @@ Responda APENAS com um JSON válido:
       };
     }).sort((a, b) => b.finalScore - a.finalScore);
 
-    return { engine: 'Gemini 3.8 Flash + B3 (Top 10)', items: merged };
+    return { engine: 'Gemini 2.5 Flash + B3 (Top 10)', items: merged };
   } catch (_) {
     return { engine: 'Técnico + Notícias B3 (Top 10)', items: candidates };
   }
