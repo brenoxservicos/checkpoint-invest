@@ -275,9 +275,8 @@ async function callGeminiModel(model, prompt, apiKey) {
 }
 
 async function selectTop10WithGemini(candidates, headlines, apiKey) {
-  const topFallback = [...candidates]
-    .sort((a, b) => b.finalScore - a.finalScore)
-    .slice(0, 10);
+  const sortedByScore = [...candidates].sort((a, b) => b.finalScore - a.finalScore);
+  const topFallback = sortedByScore.slice(0, 10);
 
   if (!apiKey) {
     return {
@@ -286,37 +285,20 @@ async function selectTop10WithGemini(candidates, headlines, apiKey) {
     };
   }
 
-  const compactCandidates = candidates.map(c => ({
+  const shortlisted = sortedByScore.slice(0, 15).map(c => ({
     symbol: c.symbol,
-    name: c.name,
-    sector: c.sector,
     price: c.price,
     changePct: c.changePct,
     rsi14: c.rsi14,
-    sma20: c.sma20,
-    sma50: c.sma50,
-    baseScore: c.baseScore,
-    formulaText: c.breakdown.formulaText
+    baseScore: c.baseScore
   }));
 
-  const prompt = `Você é um analista quantitativo rigoroso da B3. Avalie estas ${compactCandidates.length} ações líquidas da bolsa brasileira junto com as manchetes financeiras recentes.
-Selecione o TOP 10 mais equilibrado e coerente do dia, evitando notas infladas ou repetidas em sequência.
-Regras rigorosas:
-- Penalize ativos com notícias negativas ou risco fiscal/setorial relevante, e evite dar nota máxima para ações sem catalisador próprio ou com alta esticada.
-- Diferencie os scores entre os ativos (evite empatar 5 ações seguidas com a mesma nota).
-- Retorne exatamente 10 símbolos distintos da lista enviada, ordenados do maior para o menor score.
-- No campo "aiReason", explique em até 16 palavras o motivo objetivo do ajuste sobre o baseScore.
+  const prompt = `Analista B3: escolha o TOP 10 entre estes 15 candidatos com base nas manchetes e ajuste de -5 a +5 pts sobre baseScore, evitando notas iguais seguidas. Responda apenas JSON:
+[{"symbol":"WEGE3","finalScore":91,"verdict":"Alta Segurança Técnica","summary":"Resumo curto.","aiReason":"Motivo em até 12 palavras."}]
+Manchetes: ${headlines.slice(0, 6).join(' | ') || 'Nenhuma'}
+Candidatos: ${JSON.stringify(shortlisted)}`;
 
-MANCHETES FILTRADAS:
-${headlines.map((h, i) => `${i + 1}. ${h}`).join('\n') || 'Sem manchetes específicas relevantes.'}
-
-CANDIDATAS:
-${JSON.stringify(compactCandidates)}
-
-Responda APENAS com um JSON válido no formato:
-[{"symbol":"ITUB4","finalScore":87,"verdict":"Tendência Monitorada","summary":"Resumo direto em até 14 palavras.","aiReason":"Ajuste de +2 pts por suporte acima da média de 20 e fluxo estável."}]`;
-
-  const modelsToTry = ['gemini-2.5-flash', 'gemini-3.6-flash', 'gemini-3.8-flash'];
+  const modelsToTry = ['gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-2.5-flash'];
   for (const model of modelsToTry) {
     try {
       const parsed = await callGeminiModel(model, prompt, apiKey);
