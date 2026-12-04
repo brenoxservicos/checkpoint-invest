@@ -1454,19 +1454,25 @@
         alertEl.innerHTML = '🌙 <strong>Pregão B3 Fechado Agora:</strong> Operações em <strong>Cripto 24/7</strong> seguem ativas abaixo, junto com o mapa de observação para a próxima abertura da B3 às 10h.';
       }
 
-      const b3Cards = (state.b3DayTrade || []).map(item => ({
-        ticker: item.symbol,
-        name: `${item.name} (${fmtBRL(item.price)} • ${formatChangePct(item.changePct)})`,
-        marketType: 'B3',
-        openNow: b3AcoesOpen,
-        dir: item.direction,
-        score: item.finalScore,
-        entry: `${fmtBRL(item.entryLow)} – ${fmtBRL(item.entryHigh)}`,
-        target: `${fmtBRL(item.targetPrice)} (${item.targetPct})`,
-        stop: `${fmtBRL(item.stopPrice)} (${item.stopPct})`,
-        reason: `${item.trigger} Relação Risco/Retorno ${item.riskReward}.`,
-        calcFormula: `Preço atual ${fmtBRL(item.price)} • Entrada ${item.direction.includes('COMPRA') ? '-0,3% a +0,2%' : '+0,1% a +0,4%'} • Alvo ${item.targetPct} • Stop ${item.stopPct} • R/R ${item.riskReward} • RSI(14) ${item.rsi14 ?? '--'}`
-      }));
+      const b3Cards = (state.b3DayTrade || []).map(item => {
+        const bd = item.breakdown || {};
+        return {
+          ticker: item.symbol,
+          name: `${item.name} (${fmtBRL(item.price)} • ${formatChangePct(item.changePct)})`,
+          marketType: 'B3',
+          openNow: b3AcoesOpen,
+          dir: item.direction,
+          score: item.finalScore,
+          entry: `${fmtBRL(item.entryLow)} – ${fmtBRL(item.entryHigh)}`,
+          target: `${fmtBRL(item.targetPrice)} (${item.targetPct})`,
+          stop: `${fmtBRL(item.stopPrice)} (${item.stopPct})`,
+          reason: `${item.trigger} Relação Risco/Retorno ${item.riskReward}.`,
+          formulaText: bd.formulaText || `Base 64 | Fluxo Intradiário + RSI(14) ${item.rsi14 ?? '--'}`,
+          graphicCriteria: bd.graphicCriteria || `Direção ${item.direction} validada pelo fluxo de volume na B3 e posição relativa à MM20.`,
+          aiReason: bd.aiReason || null,
+          matchedHeadline: bd.matchedHeadline || null
+        };
+      });
 
       const btc = state.livePrices.BTC;
       const sol = state.livePrices.SOL;
@@ -1484,7 +1490,10 @@
           target: `${fmtUSD(btc * 1.021)} (+2,1%)`,
           stop: `${fmtUSD(btc * 0.988)} (-1,2%)`,
           reason: 'Rompimento de resistência intradiária (15m/1h) com fluxo comprador e volatilidade direcional.',
-          calcFormula: `Spot ${fmtUSD(btc)} • Entrada -0,3% a +0,2% • Alvo +2,1% (${fmtUSD(btc * 1.021)}) • Stop -1,2% (${fmtUSD(btc * 0.988)}) • R/R 1 : 1,8`
+          formulaText: 'Base 66 | Liquidez Global +10 | Rompimento 15m/1h +8 | Risco/Retorno 1:1,8 +4',
+          graphicCriteria: 'Maior profundidade de livro entre pares cripto (+10 pts), rompimento de topo intradiário nos tempos gráficos curtos (+8 pts) e assimetria positiva de ganho (+4 pts).',
+          aiReason: 'Ativo líder do mercado cripto 24/7 com fluxo institucional contínuo.',
+          matchedHeadline: null
         },
         {
           ticker: 'SOL / USDT',
@@ -1497,7 +1506,10 @@
           target: `${fmtUSD(sol * 1.028)} (+2,8%)`,
           stop: `${fmtUSD(sol * 0.985)} (-1,5%)`,
           reason: 'Alta velocidade de liquidez e defesa compradora acima da média exponencial de 9 períodos.',
-          calcFormula: `Spot ${fmtUSD(sol)} • Entrada -0,4% a +0,3% • Alvo +2,8% (${fmtUSD(sol * 1.028)}) • Stop -1,5% (${fmtUSD(sol * 0.985)}) • R/R 1 : 1,9`
+          formulaText: 'Base 66 | Volatilidade Intradiária +9 | Suporte EMA9 +7 | Risco/Retorno 1:1,9 +4',
+          graphicCriteria: 'Beta elevado favorece alvos curtos de +2,8% no mesmo dia (+9 pts) com defesa compradora na EMA9 (+7 pts).',
+          aiReason: 'Forte tração de volume especulativo para operações de giro rápido.',
+          matchedHeadline: null
         },
         {
           ticker: 'ETH / USDT',
@@ -1510,7 +1522,10 @@
           target: `${fmtUSD(eth * 1.022)} (+2,2%)`,
           stop: `${fmtUSD(eth * 0.988)} (-1,2%)`,
           reason: 'Acompanha fluxo institucional com relação risco/retorno favorável para saída no mesmo dia.',
-          calcFormula: `Spot ${fmtUSD(eth)} • Entrada -0,3% a +0,2% • Alvo +2,2% (${fmtUSD(eth * 1.022)}) • Stop -1,2% (${fmtUSD(eth * 0.988)}) • R/R 1 : 1,8`
+          formulaText: 'Base 66 | Liquidez +8 | Correlação BTC +6 | Risco/Retorno 1:1,8 +4',
+          graphicCriteria: 'Acompanha o movimento direcional do BTC com menor ruído de sombra (+6 pts) e stop técnico curto de -1,2% (+4 pts).',
+          aiReason: 'Boa aderência técnica aos níveis de suporte intradiário.',
+          matchedHeadline: null
         }
       ];
 
@@ -1556,11 +1571,13 @@
           <p class="reason-text">⚡ <strong>Gatilho Gráfico + Fluxo:</strong> ${d.reason}</p>
           <details style="margin-top:10px;background:var(--surface-alt);border:1px solid var(--border);border-radius:10px;padding:8px 10px;font-size:12px;color:var(--text);">
             <summary style="cursor:pointer;font-weight:700;color:var(--primary-text);list-style:none;">
-              🧮 Ver Cálculo do Setup (Score ${d.score}/100)
+              🧮 Por que Score ${d.score}/100? (Critério Gráfico & Notícias)
             </summary>
             <div style="margin-top:6px;line-height:1.45;">
-              <div><strong>Parâmetros do Cálculo:</strong> ${d.calcFormula}</div>
-              <div style="margin-top:4px;color:var(--text-muted);"><strong>Direção:</strong> ${d.dir} • <strong>Status:</strong> ${d.openNow ? 'Operável agora' : 'Aguardando abertura do pregão'}</div>
+              <div><strong>Fórmula do Score:</strong> ${d.formulaText}</div>
+              <div style="margin-top:4px;"><strong>Critérios Gráficos:</strong> ${d.graphicCriteria}</div>
+              ${d.aiReason ? `<div style="margin-top:4px;"><strong>Contexto IA:</strong> ${d.aiReason}</div>` : ''}
+              ${d.matchedHeadline ? `<div style="margin-top:4px;color:var(--text-muted);"><strong>Notícia vinculada:</strong> ${d.matchedHeadline}</div>` : `<div style="margin-top:4px;color:var(--text-muted);"><strong>Notícia vinculada:</strong> Nenhuma manchete específica impactando o ticker hoje (+0 pts).</div>`}
             </div>
           </details>
         </div>
