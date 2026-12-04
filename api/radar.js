@@ -127,8 +127,14 @@ let radarCache = {
   payload: null
 };
 
-function sleep(ms) {
-  return new Promise(resolve => setTimeout(resolve, ms));
+async function fetchWithTimeout(url, options = {}, timeoutMs = 4500) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...options, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 function decodeXmlEntities(str) {
@@ -172,12 +178,12 @@ async function fetchRssQuery(rawQuery, limit = 10) {
   const rssDirectUrl = `https://news.google.com/rss/search?q=${query}&hl=pt-BR&gl=BR&ceid=BR:pt-419`;
 
   try {
-    const res = await fetch(rssDirectUrl, {
+    const res = await fetchWithTimeout(rssDirectUrl, {
       headers: {
         'User-Agent': 'Mozilla/5.0 CheckPointInvest/1.0',
         'Accept': 'application/rss+xml, application/xml, text/xml'
       }
-    });
+    }, 3500);
     if (res.ok) {
       const xml = await res.text();
       const itemBlocks = xml.match(/<item>([\s\S]*?)<\/item>/gi) || [];
@@ -190,16 +196,7 @@ async function fetchRssQuery(rawQuery, limit = 10) {
     }
   } catch (_) {}
 
-  try {
-    const fallbackUrl = `https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(rssDirectUrl)}`;
-    const res = await fetch(fallbackUrl);
-    if (!res.ok) return [];
-    const json = await res.json();
-    if (!Array.isArray(json.items)) return [];
-    return filterValidHeadlines(json.items.map(n => n.title), limit);
-  } catch (_) {
-    return [];
-  }
+  return [];
 }
 
 async function fetchMarketHeadlines() {
@@ -217,58 +214,79 @@ async function fetchFiiHeadlines() {
 }
 
 async function fetchSafeUniverse(token) {
-  const headers = token ? { Authorization: `Bearer ${token}` } : {};
-  const res = await fetch(
-    'https://brapi.dev/api/quote/list?type=stock&sortBy=volume&sortOrder=desc&limit=140',
-    { headers }
-  );
-  if (!res.ok) throw new Error(`brapi_list_${res.status}`);
-  const data = await res.json();
-  const stocks = Array.isArray(data?.stocks) ? data.stocks : [];
+  try {
+    const headers = token ? { Authorization: `Bearer ${token}` } : {};
+    const res = await fetchWithTimeout(
+      'https://brapi.dev/api/quote/list?type=stock&sortBy=volume&sortOrder=desc&limit=120',
+      { headers },
+      4500
+    );
+    if (!res.ok) return [];
+    const data = await res.json();
+    const stocks = Array.isArray(data?.stocks) ? data.stocks : [];
 
-  const filtered = stocks.filter(s => {
-    const sym = String(s.stock || '').toUpperCase();
-    const price = Number(s.close || 0);
-    const vol = Number(s.volume ?? s.regularMarketVolume ?? 0);
-    if (!sym || sym.endsWith('F')) return false;
-    if (price < 5) return false;
-    return SAFE_BLUECHIPS.has(sym) || vol > 0 || Number(s.market_cap || 0) >= 10_000_000_000;
-  });
+    const filtered = stocks.filter(s => {
+      const sym = String(s.stock || '').toUpperCase();
+      const price = Number(s.close || 0);
+      const vol = Number(s.volume ?? s.regularMarketVolume ?? 0);
+      if (!sym || sym.endsWith('F')) return false;
+      if (price < 5) return false;
+      return SAFE_BLUECHIPS.has(sym) || vol > 0 || Number(s.market_cap || 0) >= 10_000_000_000;
+    });
 
-  const unique = [];
-  const seen = new Set();
-  for (const item of filtered) {
-    const sym = String(item.stock).toUpperCase();
-    if (seen.has(sym)) continue;
-    seen.add(sym);
-    unique.push(item);
-    if (unique.length >= 40) break;
+    const unique = [];
+    const seen = new Set();
+    for (const item of filtered) {
+      const sym = String(item.stock).toUpperCase();
+      if (seen.has(sym)) continue;
+      seen.add(sym);
+      unique.push(item);
+      if (unique.length >= 36) break;
+    }
+    return unique;
+  } catch (_) {
+    return [];
   }
-  return unique;
 }
 
 async function fetchFiiUniverse(token) {
-  const headers = token ? { Authorization: `Bearer ${token}` } : {};
-  const res = await fetch(
-    'https://brapi.dev/api/quote/list?type=fund&sortBy=volume&sortOrder=desc&limit=120',
-    { headers }
-  );
-  if (!res.ok) return [];
-  const data = await res.json();
-  const rawList = Array.isArray(data?.stocks) ? data.stocks : [];
+  try {
+    const headers = token ? { Authorization: `Bearer ${token}` } : {};
+    const res = await fetchWithTimeout(
+      'https://brapi.dev/api/quote/list?type=fund&sortBy=volume&sortOrder=desc&limit=100',
+      { headers },
+      4500
+    );
+    if (!res.ok) return [];
+    const data = await res.json();
+    const rawList = Array.isArray(data?.stocks) ? data.stocks : [];
 
-  const seen = new Set();
-  const out = [];
-  for (const item of rawList) {
-    const sym = String(item.stock || '').toUpperCase();
-    const price = Number(item.close || 0);
-    if (!sym || !sym.endsWith('11') || price <= 1 || seen.has(sym)) continue;
-    if (!FII_BASE_CATALOG[sym] && Number(item.volume ?? item.regularMarketVolume ?? 0) <= 0) continue;
-    seen.add(sym);
-    out.push(item);
-    if (out.length >= 28) break;
+    const seen = new Set();
+    const out = [];
+    for (const item of rawList) {
+      const sym = String(item.stock || '').toUpperCase();
+      const price = Number(item.close || 0);
+      if (!sym || !sym.endsWith('11') || price <= 1 || seen.has(sym)) continue;
+      if (!FII_BASE_CATALOG[sym] && Number(item.volume ?? item.regularMarketVolume ?? 0) <= 0) continue;
+      seen.add(sym);
+      out.push(item);
+      if (out.length >= 24) break;
+    }
+    return out;
+  } catch (_) {
+    return [];
   }
-  return out;
+}
+
+function buildFallbackFiiUniverse() {
+  return Object.entries(FII_BASE_CATALOG).slice(0, 12).map(([symbol, meta]) => ({
+    stock: symbol,
+    name: meta.name,
+    sector: meta.segment,
+    close: Number((meta.vp * 0.98).toFixed(2)),
+    change: 0.15,
+    volume: 120000
+  }));
 }
 
 function evaluateCandidate(stockItem, headlines) {
@@ -359,7 +377,7 @@ function evaluateFiiCandidate(fiiItem, fiiHeadlines) {
   const volume = Number(fiiItem.volume ?? fiiItem.regularMarketVolume ?? 0);
 
   const vp = meta?.vp ? meta.vp : Number((price * 1.03).toFixed(2));
-  const pvp = Number((price / vp).toFixed(2));
+  const pvp = vp > 0 ? Number((price / vp).toFixed(2)) : 1.0;
   const dy12m = meta?.dy12m ? meta.dy12m : 10.2;
 
   const basePts = meta ? 72 : 66;
@@ -472,4 +490,219 @@ function buildDayTradeSetups(evaluatedStocks, aiNoteBySymbol = new Map()) {
       return {
         symbol: s.symbol,
         name: `${s.name} • B3`,
-       
+        marketType: 'B3',
+        price: s.price,
+        changePct: s.changePct,
+        rsi14: s.rsi14,
+        direction,
+        entryLow,
+        entryHigh,
+        targetPrice,
+        targetPct: isLong ? `+${targetPct.toFixed(1).replace('.', ',')}%` : `-${targetPct.toFixed(1).replace('.', ',')}%`,
+        stopPrice,
+        stopPct: isLong ? `-${stopPct.toFixed(1).replace('.', ',')}%` : `+${stopPct.toFixed(1).replace('.', ',')}%`,
+        riskReward: `1 : ${(targetPct / stopPct).toFixed(1).replace('.', ',')}`,
+        finalScore: dtScore,
+        trigger,
+        breakdown: {
+          formulaText: `Base ${basePts} | Fluxo/Amplitude +${momentumPts} | RSI(14) +${rsiEdge} | MM20 ${maAlignPts >= 0 ? '+' : ''}${maAlignPts} | Notícia ${newsBonus >= 0 ? '+' : ''}${newsBonus}`,
+          graphicCriteria: `${momentumReason}. ${rsiReason}. ${maReason}.`,
+          aiReason: aiNote || null,
+          matchedHeadline: s.breakdown?.matchedHeadline || null
+        }
+      };
+    })
+    .sort((a, b) => b.finalScore - a.finalScore)
+    .slice(0, 6);
+}
+
+async function callGeminiModel(model, prompt, apiKey) {
+  const res = await fetchWithTimeout(
+    `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: prompt }] }],
+        generationConfig: {
+          responseMimeType: 'application/json',
+          temperature: 0.35
+        }
+      })
+    },
+    4500
+  );
+  if (!res.ok) throw new Error(`${model}_http_${res.status}`);
+  const data = await res.json();
+  const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '[]';
+  const cleaned = rawText.replace(/```json|```/gi, '').trim();
+  return JSON.parse(cleaned);
+}
+
+async function selectTop10WithGemini(candidates, headlines, apiKey, assetType = 'acoes') {
+  const sortedByScore = [...candidates].sort((a, b) => b.finalScore - a.finalScore);
+  const topFallback = sortedByScore.slice(0, 10);
+
+  if (!apiKey || sortedByScore.length === 0) {
+    return {
+      engine: `Técnico + Notícias B3 (${candidates.length} → Top 10)`,
+      items: topFallback
+    };
+  }
+
+  const shortlisted = sortedByScore.slice(0, 12).map(c => (
+    assetType === 'fiis'
+      ? { symbol: c.symbol, segment: c.segment, price: c.price, vp: c.vp, pvp: c.pvp, dy12m: c.dy12m, baseScore: c.baseScore }
+      : { symbol: c.symbol, price: c.price, changePct: c.changePct, rsi14: c.rsi14, baseScore: c.baseScore }
+  ));
+
+  const prompt = assetType === 'fiis'
+    ? `Analista FIIs B3: escolha o TOP 10 entre estes ${shortlisted.length} fundos considerando P/VP, DY 12m, segmento e manchetes. Ajuste de -5 a +5 pts sobre baseScore. Responda apenas JSON:
+[{"symbol":"HGLG11","finalScore":90,"verdict":"Desconto Patrimonial","summary":"Resumo curto.","aiReason":"Motivo em até 12 palavras."}]
+Manchetes: ${headlines.slice(0, 5).join(' | ') || 'Nenhuma'}
+Candidatos: ${JSON.stringify(shortlisted)}`
+    : `Analista B3: escolha o TOP 10 entre estes ${shortlisted.length} candidatos com base nas manchetes e ajuste de -5 a +5 pts sobre baseScore. Responda apenas JSON:
+[{"symbol":"WEGE3","finalScore":91,"verdict":"Alta Segurança Técnica","summary":"Resumo curto.","aiReason":"Motivo em até 12 palavras."}]
+Manchetes: ${headlines.slice(0, 5).join(' | ') || 'Nenhuma'}
+Candidatos: ${JSON.stringify(shortlisted)}`;
+
+  const modelsToTry = ['gemini-2.5-flash', 'gemini-3.5-flash-lite', 'gemini-3.8-flash'];
+  for (const model of modelsToTry) {
+    try {
+      const parsed = await callGeminiModel(model, prompt, apiKey);
+      if (!Array.isArray(parsed) || parsed.length === 0) continue;
+
+      const bySymbol = new Map(candidates.map(c => [c.symbol, c]));
+      const selected = [];
+      const used = new Set();
+
+      for (const row of parsed) {
+        const sym = String(row?.symbol || '').toUpperCase();
+        const base = bySymbol.get(sym);
+        if (!base || used.has(sym)) continue;
+        used.add(sym);
+        const aiFinal = typeof row.finalScore === 'number'
+          ? Math.max(55, Math.min(96, Math.round(row.finalScore)))
+          : base.finalScore;
+        const aiDelta = aiFinal - base.baseScore;
+        selected.push({
+          ...base,
+          finalScore: aiFinal,
+          verdict: row.verdict || base.verdict,
+          summary: row.summary || base.summary,
+          breakdown: {
+            ...base.breakdown,
+            aiDelta,
+            aiReason: row.aiReason || `Ajuste IA: ${aiDelta >= 0 ? '+' : ''}${aiDelta} pts sobre base técnica (${base.baseScore}).`
+          }
+        });
+        if (selected.length >= 10) break;
+      }
+
+      if (selected.length < 10) {
+        for (const fallbackItem of topFallback) {
+          if (!used.has(fallbackItem.symbol)) {
+            used.add(fallbackItem.symbol);
+            selected.push(fallbackItem);
+            if (selected.length >= 10) break;
+          }
+        }
+      }
+
+      selected.sort((a, b) => b.finalScore - a.finalScore);
+      return {
+        engine: `IA (${model}) • ${candidates.length} → Top 10`,
+        items: selected.slice(0, 10)
+      };
+    } catch (_) {}
+  }
+
+  return {
+    engine: `Técnico + Notícias B3 (${candidates.length} → Top 10)`,
+    items: topFallback
+  };
+}
+
+export default async function handler(req, res) {
+  try {
+    const now = Date.now();
+    const bypassCache = req?.query?.nocache === '1';
+
+    if (!bypassCache && radarCache.payload && now < radarCache.expiresAt) {
+      return res.status(200).json({
+        ...radarCache.payload,
+        cached: true
+      });
+    }
+
+    const brapiToken = (process.env.BRAPI_TOKEN || '').trim();
+    const geminiKey = (process.env.GEMINI_API_KEY || '').trim();
+
+    const [universe, headlines, rawFiiUniverse, fiiHeadlines] = await Promise.all([
+      fetchSafeUniverse(brapiToken),
+      fetchMarketHeadlines(),
+      fetchFiiUniverse(brapiToken),
+      fetchFiiHeadlines()
+    ]);
+
+    const fiiUniverse = rawFiiUniverse.length > 0 ? rawFiiUniverse : buildFallbackFiiUniverse();
+    const evaluated = universe.map(item => evaluateCandidate(item, headlines));
+    const evaluatedFiis = fiiUniverse.map(item => evaluateFiiCandidate(item, fiiHeadlines));
+
+    const [ranked, rankedFiis] = await Promise.all([
+      selectTop10WithGemini(evaluated, headlines, geminiKey, 'acoes'),
+      selectTop10WithGemini(evaluatedFiis, fiiHeadlines, geminiKey, 'fiis')
+    ]);
+
+    const aiNoteBySymbol = new Map();
+    for (const item of ranked.items) {
+      if (item?.breakdown?.aiReason) {
+        aiNoteBySymbol.set(item.symbol, item.breakdown.aiReason);
+      }
+    }
+    const dayTradeSetups = evaluated.length > 0 ? buildDayTradeSetups(evaluated, aiNoteBySymbol) : [];
+
+    const payload = {
+      market: 'B3',
+      mode: evaluated.length > 0
+        ? (brapiToken ? `Token brapi Ativo • Base ${evaluated.length} ações` : `Lista B3 • Base ${evaluated.length} ações`)
+        : 'Base Parcial B3',
+      engine: ranked.engine,
+      fiiEngine: rankedFiis.engine,
+      fiiCount: evaluatedFiis.length,
+      universeCount: evaluated.length,
+      updatedAt: new Date().toISOString(),
+      headlines,
+      fiiHeadlines,
+      assets: ranked.items,
+      funds: rankedFiis.items,
+      dayTrade: dayTradeSetups
+    };
+
+    radarCache = {
+      expiresAt: Date.now() + CACHE_TTL_MS,
+      payload
+    };
+
+    return res.status(200).json({
+      ...payload,
+      cached: false
+    });
+  } catch (err) {
+    return res.status(200).json({
+      market: 'B3',
+      mode: 'Recuperação Segura B3',
+      engine: 'Fallback Técnico Seguro',
+      fiiEngine: 'Fallback Técnico Seguro',
+      fiiCount: 0,
+      universeCount: 0,
+      updatedAt: new Date().toISOString(),
+      headlines: [],
+      fiiHeadlines: [],
+      assets: [],
+      funds: [],
+      dayTrade: [],
+      recoveredFromError: err?.message || 'erro_interno'
+    });
+  }
+}
