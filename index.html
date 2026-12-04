@@ -70,11 +70,16 @@
       padding-bottom: 92px;
     }
 
-    /* Header */
-    .topbar {
+    /* Sticky Chrome: Header + Radar News + Pregões sempre fixos no topo */
+    .sticky-shell {
       position: sticky;
       top: 0;
       z-index: 40;
+      background: var(--surface);
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+    }
+
+    .topbar {
       background: var(--surface);
       border-bottom: 1px solid var(--border);
       padding: 10px 12px;
@@ -232,7 +237,7 @@
       text-decoration: underline;
     }
 
-    /* Market Status Ticker (Slower) */
+    /* Market Status Ticker */
     .market-ticker-bar {
       display: flex;
       align-items: center;
@@ -765,41 +770,43 @@
 </head>
 <body>
 
-  <!-- Top Header -->
-  <header class="topbar">
-    <div class="topbar-left">
-      <button class="menu-btn" id="openMenuBtn" aria-label="Abrir Menu">☰</button>
-      <div class="brand-wrap">
-        <div class="brand-row">
-          <span class="brand-title">CheckPoint Invest</span>
-          <span class="badge-live">AO VIVO</span>
+  <!-- Sticky Top Shell (Menu + Radar News + Pregões sempre visíveis) -->
+  <div class="sticky-shell">
+    <header class="topbar">
+      <div class="topbar-left">
+        <button class="menu-btn" id="openMenuBtn" aria-label="Abrir Menu">☰</button>
+        <div class="brand-wrap">
+          <div class="brand-row">
+            <span class="brand-title">CheckPoint Invest</span>
+            <span class="badge-live">AO VIVO</span>
+          </div>
+          <div class="clock-line">
+            <span class="dot-live"></span>
+            <span id="liveClock">Carregando horário...</span>
+          </div>
         </div>
-        <div class="clock-line">
-          <span class="dot-live"></span>
-          <span id="liveClock">Carregando horário...</span>
+      </div>
+      <button class="refresh-btn" id="refreshAllBtn">🔄 Atualizar</button>
+    </header>
+
+    <!-- Ticker 1: RADAR NEWS -->
+    <div class="ticker-bar">
+      <a class="ticker-tag" href="https://news.google.com/search?q=Ibovespa+OR+acoes+OR+%22mercado+financeiro%22&hl=pt-BR&gl=BR&ceid=BR:pt-419" target="_blank" rel="noopener noreferrer">
+        📰 RADAR NEWS
+      </a>
+      <div class="ticker-track">
+        <div class="ticker-content" id="newsTickerContent">
+          <span class="news-link">📡 Buscando manchetes de bolsa e ações em tempo real...</span>
         </div>
       </div>
     </div>
-    <button class="refresh-btn" id="refreshAllBtn">🔄 Atualizar</button>
-  </header>
 
-  <!-- Ticker 1: RADAR NEWS (Live Business & Markets Feed) -->
-  <div class="ticker-bar">
-    <a class="ticker-tag" href="https://news.google.com/search?q=Ibovespa+OR+%22mercado+financeiro%22&hl=pt-BR&gl=BR&ceid=BR:pt-419" target="_blank" rel="noopener noreferrer">
-      📰 RADAR NEWS
-    </a>
-    <div class="ticker-track">
-      <div class="ticker-content" id="newsTickerContent">
-        <span class="news-link">📡 Buscando manchetes financeiras em tempo real...</span>
+    <!-- Ticker 2: Market Hours -->
+    <div class="market-ticker-bar">
+      <div class="market-tag">🕒 PREGÕES</div>
+      <div class="ticker-track">
+        <div class="market-content" id="marketTickerContent"></div>
       </div>
-    </div>
-  </div>
-
-  <!-- Ticker 2: Market Hours -->
-  <div class="market-ticker-bar">
-    <div class="market-tag">🕒 PREGÕES</div>
-    <div class="ticker-track">
-      <div class="market-content" id="marketTickerContent"></div>
     </div>
   </div>
 
@@ -811,7 +818,7 @@
       <div class="card">
         <div class="section-header">
           <h1 class="section-title">📈 Top 10 Ações em Tempo Real</h1>
-          <p class="section-sub">Ranking dinâmico que cruza as manchetes reais de economia e mercados com tendência gráfica (B3 e Exterior).</p>
+          <p class="section-sub">Ranking dinâmico que cruza as manchetes de mercado, variação do pregão e tendência técnica (B3 e Exterior).</p>
         </div>
 
         <div class="engine-bar">
@@ -917,8 +924,8 @@
         </div>
 
         <div class="asset-card" style="margin-top:14px;">
-          <div class="ticker-name">📊 Como funciona a leitura de Notícias + Gráfico</div>
-          <p class="reason-text" style="margin-top:4px;">O app busca manchetes reais do canal oficial de Economia e Negócios em tempo real. Mesmo sem nenhuma chave de API, o motor automático identifica palavras exatas ligadas a cada setor ou empresa para ajustar o ranking. Quem adicionar uma chave gratuita do Google AI Studio ativa a leitura profunda com Gemini.</p>
+          <div class="ticker-name">📊 Como funciona o Score dos 20 Ativos Monitorados</div>
+          <p class="reason-text" style="margin-top:4px;">O radar acompanha 20 ações líderes de liquidez (10 na B3 e 10 nos EUA), partindo de uma nota técnica base e somando pontos em tempo real conforme as cotações do dia e as notícias de mercado capturadas. Quem adicionar uma chave gratuita do Google AI Studio ativa a leitura semântica com Gemini.</p>
         </div>
 
         <div class="asset-card">
@@ -1049,31 +1056,36 @@
 
     const STOCKS_BASE = [
       // B3 (10)
-      { ticker: 'PETR4', market: 'B3', name: 'Petrobras PN', price: 'R$ 38,40', change: '+1,45%', baseScore: 93, keywords: ['petrobras', 'petr4', 'petróleo', 'petroleo', 'brent', 'combustível'], signal: 'Alta Forte', reason: 'Fluxo comprador institucional e suporte gráfico respeitado na média de 21 períodos.' },
-      { ticker: 'ITUB4', market: 'B3', name: 'Itaú Unibanco PN', price: 'R$ 35,90', change: '+0,92%', baseScore: 92, keywords: ['itaú', 'itau', 'itub4', 'bancos', 'selic', 'juros', 'crédito', 'copom'], signal: 'Tendência Alta', reason: 'Sólida geração de caixa, ROE elevado e rompimento de resistência semanal.' },
-      { ticker: 'WEGE3', market: 'B3', name: 'WEG ON', price: 'R$ 54,20', change: '+1,80%', baseScore: 90, keywords: ['weg', 'wege3', 'dólar', 'dolar', 'câmbio', 'cambio', 'exportação', 'indústria'], signal: 'Alta Forte', reason: 'Receita dolarizada em expansão e forte demanda global por equipamentos industriais.' },
-      { ticker: 'VALE3', market: 'B3', name: 'Vale ON', price: 'R$ 61,15', change: '+1,10%', baseScore: 89, keywords: ['vale', 'vale3', 'minério', 'minerio', 'china', 'siderurgia', 'commodities'], signal: 'Repique Técnico', reason: 'Recuperação do minério de ferro e formação de fundo duplo no gráfico diário.' },
-      { ticker: 'BBAS3', market: 'B3', name: 'Banco do Brasil ON', price: 'R$ 28,75', change: '+0,65%', baseScore: 87, keywords: ['banco do brasil', 'bbas3', 'dividendos', 'bancos', 'agronegócio', 'selic'], signal: 'Acumulação', reason: 'Múltiplos descontados (P/L atrativo) e boa distribuição de proventos.' },
-      { ticker: 'PRIO3', market: 'B3', name: 'PRIO ON', price: 'R$ 44,60', change: '+2,10%', baseScore: 85, keywords: ['prio', 'prio3', 'petróleo', 'petroleo', 'brent'], signal: 'Momentum', reason: 'Aumento de produção diária e volume financeiro acima da média dos últimos 10 pregões.' },
-      { ticker: 'BPAC11', market: 'B3', name: 'BTG Pactual Unit', price: 'R$ 34,10', change: '+1,25%', baseScore: 84, keywords: ['btg', 'bpac11', 'ibovespa', 'investimentos'], signal: 'Tendência Alta', reason: 'Crescimento consistente em gestão de fortunas e banco de investimentos.' },
-      { ticker: 'ELET3', market: 'B3', name: 'Eletrobras ON', price: 'R$ 41,30', change: '+0,80%', baseScore: 82, keywords: ['eletrobras', 'elet3', 'energia', 'elétrica'], signal: 'Suporte', reason: 'Eficiência operacional pós-privatização e defesa compradora em região de suporte.' },
-      { ticker: 'SBSP3', market: 'B3', name: 'Sabesp ON', price: 'R$ 92,50', change: '+1,05%', baseScore: 80, keywords: ['sabesp', 'sbsp3', 'saneamento', 'infraestrutura'], signal: 'Tendência Alta', reason: 'Avanço no cronograma de investimentos e boa previsibilidade tarifária.' },
-      { ticker: 'RENT3', market: 'B3', name: 'Localiza ON', price: 'R$ 43,80', change: '+1,35%', baseScore: 78, keywords: ['localiza', 'rent3', 'juros', 'varejo', 'inflação', 'ipca'], signal: 'Reversão', reason: 'Sinal de reversão gráfica após ajuste de frota e melhora nas margens operacionais.' },
+      { ticker: 'PETR4', yahoo: 'PETR4.SA', market: 'B3', name: 'Petrobras PN', priceNum: 38.40, changePct: 1.45, baseScore: 91, keywords: ['petrobras', 'petr4', 'petróleo', 'petroleo', 'brent', 'combustível', 'estatal'], signal: 'Alta Forte', reason: 'Fluxo comprador institucional e suporte gráfico respeitado na média de 21 períodos.' },
+      { ticker: 'ITUB4', yahoo: 'ITUB4.SA', market: 'B3', name: 'Itaú Unibanco PN', priceNum: 35.90, changePct: 0.92, baseScore: 90, keywords: ['itaú', 'itau', 'itub4', 'bancos', 'selic', 'juros', 'crédito', 'copom', 'bc'], signal: 'Tendência Alta', reason: 'Sólida geração de caixa, ROE elevado e rompimento de resistência semanal.' },
+      { ticker: 'WEGE3', yahoo: 'WEGE3.SA', market: 'B3', name: 'WEG ON', priceNum: 54.20, changePct: 1.80, baseScore: 89, keywords: ['weg', 'wege3', 'dólar', 'dolar', 'câmbio', 'cambio', 'exportação', 'indústria'], signal: 'Alta Forte', reason: 'Receita dolarizada em expansão e forte demanda global por equipamentos industriais.' },
+      { ticker: 'VALE3', yahoo: 'VALE3.SA', market: 'B3', name: 'Vale ON', priceNum: 61.15, changePct: 1.10, baseScore: 88, keywords: ['vale', 'vale3', 'minério', 'minerio', 'china', 'siderurgia', 'commodities'], signal: 'Repique Técnico', reason: 'Recuperação do minério de ferro e formação de fundo duplo no gráfico diário.' },
+      { ticker: 'BBAS3', yahoo: 'BBAS3.SA', market: 'B3', name: 'Banco do Brasil ON', priceNum: 28.75, changePct: 0.65, baseScore: 86, keywords: ['banco do brasil', 'bbas3', 'dividendos', 'bancos', 'agronegócio', 'selic'], signal: 'Acumulação', reason: 'Múltiplos descontados (P/L atrativo) e boa distribuição de proventos.' },
+      { ticker: 'PRIO3', yahoo: 'PRIO3.SA', market: 'B3', name: 'PRIO ON', priceNum: 44.60, changePct: 2.10, baseScore: 85, keywords: ['prio', 'prio3', 'petróleo', 'petroleo', 'brent'], signal: 'Momentum', reason: 'Aumento de produção diária e volume financeiro acima da média dos últimos 10 pregões.' },
+      { ticker: 'BPAC11', yahoo: 'BPAC11.SA', market: 'B3', name: 'BTG Pactual Unit', priceNum: 34.10, changePct: 1.25, baseScore: 84, keywords: ['btg', 'bpac11', 'ibovespa', 'investimentos', 'estrangeiros'], signal: 'Tendência Alta', reason: 'Crescimento consistente em gestão de fortunas e banco de investimentos.' },
+      { ticker: 'ELET3', yahoo: 'ELET3.SA', market: 'B3', name: 'Eletrobras ON', priceNum: 41.30, changePct: 0.80, baseScore: 82, keywords: ['eletrobras', 'elet3', 'energia', 'elétrica', 'baterias', 'leilão'], signal: 'Suporte', reason: 'Eficiência operacional pós-privatização e defesa compradora em região de suporte.' },
+      { ticker: 'SBSP3', yahoo: 'SBSP3.SA', market: 'B3', name: 'Sabesp ON', priceNum: 92.50, changePct: 1.05, baseScore: 80, keywords: ['sabesp', 'sbsp3', 'saneamento', 'infraestrutura'], signal: 'Tendência Alta', reason: 'Avanço no cronograma de investimentos e boa previsibilidade tarifária.' },
+      { ticker: 'RENT3', yahoo: 'RENT3.SA', market: 'B3', name: 'Localiza ON', priceNum: 43.80, changePct: 1.35, baseScore: 78, keywords: ['localiza', 'rent3', 'juros', 'varejo', 'inflação', 'ipca', 'pib'], signal: 'Reversão', reason: 'Sinal de reversão gráfica após ajuste de frota e melhora nas margens operacionais.' },
 
       // EUA (10)
-      { ticker: 'NVDA', market: 'EUA', name: 'NVIDIA Corp.', price: 'US$ 141,20', change: '+2,40%', baseScore: 95, keywords: ['nvidia', 'nvda', 'inteligência artificial', 'semicondutores', 'chips', 'nasdaq', 'tecnologia'], signal: 'Alta Forte', reason: 'Liderança absoluta em chips para IA e forte entrada de capital institucional na NASDAQ.' },
-      { ticker: 'MSFT', market: 'EUA', name: 'Microsoft Corp.', price: 'US$ 428,50', change: '+1,15%', baseScore: 93, keywords: ['microsoft', 'msft', 'inteligência artificial', 'nuvem', 'cloud', 'nasdaq'], signal: 'Tendência Alta', reason: 'Crescimento acelerado em nuvem corporativa (Azure) e estrutura gráfica de alta.' },
-      { ticker: 'AAPL', market: 'EUA', name: 'Apple Inc.', price: 'US$ 236,80', change: '+0,95%', baseScore: 91, keywords: ['apple', 'aapl', 'iphone', 'tecnologia', 'wall street'], signal: 'Tendência Alta', reason: 'Expansão da receita de serviços e forte recompra de ações sustentando a tendência.' },
-      { ticker: 'AMZN', market: 'EUA', name: 'Amazon.com Inc.', price: 'US$ 212,40', change: '+1,70%', baseScore: 89, keywords: ['amazon', 'amzn', 'varejo', 'cloud', 'wall street'], signal: 'Rompimento', reason: 'Margens recordes na divisão AWS e eficiência logística no varejo norte-americano.' },
-      { ticker: 'META', market: 'EUA', name: 'Meta Platforms', price: 'US$ 589,00', change: '+1,90%', baseScore: 88, keywords: ['meta', 'facebook', 'instagram', 'tecnologia', 'nasdaq'], signal: 'Alta Forte', reason: 'Aumento na monetização de anúncios via IA e fluxo comprador consistente.' },
-      { ticker: 'GOOGL', market: 'EUA', name: 'Alphabet Inc.', price: 'US$ 176,30', change: '+1,10%', baseScore: 86, keywords: ['google', 'alphabet', 'googl', 'tecnologia', 'nasdaq'], signal: 'Acumulação', reason: 'Valuation atrativo frente às demais Big Techs e avanço em Google Cloud.' },
-      { ticker: 'AVGO', market: 'EUA', name: 'Broadcom Inc.', price: 'US$ 174,90', change: '+2,05%', baseScore: 84, keywords: ['broadcom', 'avgo', 'chips', 'semicondutores'], signal: 'Momentum', reason: 'Alta demanda por infraestrutura de rede e semicondutores customizados.' },
-      { ticker: 'LLY', market: 'EUA', name: 'Eli Lilly & Co.', price: 'US$ 815,00', change: '+1,30%', baseScore: 83, keywords: ['eli lilly', 'lly', 'farmacêutica'], signal: 'Tendência Alta', reason: 'Forte expansão global no setor farmacêutico e projeções sólidas de receita.' },
-      { ticker: 'JPM', market: 'EUA', name: 'JPMorgan Chase', price: 'US$ 244,10', change: '+0,85%', baseScore: 81, keywords: ['jpmorgan', 'jpm', 'fed', 'payroll', 'wall street'], signal: 'Tendência Alta', reason: 'Principal banco dos EUA beneficiado pela atividade econômica e balanço robusto.' },
-      { ticker: 'AMD', market: 'EUA', name: 'Advanced Micro Devices', price: 'US$ 144,60', change: '+1,65%', baseScore: 79, keywords: ['amd', 'chips', 'semicondutores', 'nasdaq'], signal: 'Repique Técnico', reason: 'Ganho de participação em servidores e recuperação técnica acima da média móvel.' }
+      { ticker: 'NVDA', yahoo: 'NVDA', market: 'EUA', name: 'NVIDIA Corp.', priceNum: 141.20, changePct: 2.40, baseScore: 93, keywords: ['nvidia', 'nvda', 'inteligência artificial', 'semicondutores', 'chips', 'nasdaq', 'big techs'], signal: 'Alta Forte', reason: 'Liderança absoluta em chips para IA e forte entrada de capital institucional na NASDAQ.' },
+      { ticker: 'MSFT', yahoo: 'MSFT', market: 'EUA', name: 'Microsoft Corp.', priceNum: 428.50, changePct: 1.15, baseScore: 91, keywords: ['microsoft', 'msft', 'inteligência artificial', 'nuvem', 'cloud', 'nasdaq', 'big techs'], signal: 'Tendência Alta', reason: 'Crescimento acelerado em nuvem corporativa (Azure) e estrutura gráfica de alta.' },
+      { ticker: 'AAPL', yahoo: 'AAPL', market: 'EUA', name: 'Apple Inc.', priceNum: 236.80, changePct: 0.95, baseScore: 90, keywords: ['apple', 'aapl', 'iphone', 'tecnologia', 'wall street', 'big techs', 'buffett'], signal: 'Tendência Alta', reason: 'Expansão da receita de serviços e forte recompra de ações sustentando a tendência.' },
+      { ticker: 'AMZN', yahoo: 'AMZN', market: 'EUA', name: 'Amazon.com Inc.', priceNum: 212.40, changePct: 1.70, baseScore: 88, keywords: ['amazon', 'amzn', 'varejo', 'cloud', 'wall street', 'big techs'], signal: 'Rompimento', reason: 'Margens recordes na divisão AWS e eficiência logística no varejo norte-americano.' },
+      { ticker: 'META', yahoo: 'META', market: 'EUA', name: 'Meta Platforms', priceNum: 589.00, changePct: 1.90, baseScore: 87, keywords: ['meta', 'facebook', 'instagram', 'tecnologia', 'nasdaq', 'big techs'], signal: 'Alta Forte', reason: 'Aumento na monetização de anúncios via IA e fluxo comprador consistente.' },
+      { ticker: 'GOOGL', yahoo: 'GOOGL', market: 'EUA', name: 'Alphabet Inc.', priceNum: 176.30, changePct: 1.10, baseScore: 86, keywords: ['google', 'alphabet', 'googl', 'tecnologia', 'nasdaq', 'big techs'], signal: 'Acumulação', reason: 'Valuation atrativo frente às demais Big Techs e avanço em Google Cloud.' },
+      { ticker: 'AVGO', yahoo: 'AVGO', market: 'EUA', name: 'Broadcom Inc.', priceNum: 174.90, changePct: 2.05, baseScore: 84, keywords: ['broadcom', 'avgo', 'chips', 'semicondutores'], signal: 'Momentum', reason: 'Alta demanda por infraestrutura de rede e semicondutores customizados.' },
+      { ticker: 'LLY', yahoo: 'LLY', market: 'EUA', name: 'Eli Lilly & Co.', priceNum: 815.00, changePct: 1.30, baseScore: 83, keywords: ['eli lilly', 'lly', 'farmacêutica', 'saúde'], signal: 'Tendência Alta', reason: 'Forte expansão global no setor farmacêutico e projeções sólidas de receita.' },
+      { ticker: 'JPM', yahoo: 'JPM', market: 'EUA', name: 'JPMorgan Chase', priceNum: 244.10, changePct: 0.85, baseScore: 81, keywords: ['jpmorgan', 'jpm', 'fed', 'payroll', 'wall street', 'ny'], signal: 'Tendência Alta', reason: 'Principal banco dos EUA beneficiado pela atividade econômica e balanço robusto.' },
+      { ticker: 'AMD', yahoo: 'AMD', market: 'EUA', name: 'Advanced Micro Devices', priceNum: 144.60, changePct: 1.65, baseScore: 79, keywords: ['amd', 'chips', 'semicondutores', 'nasdaq'], signal: 'Repique Técnico', reason: 'Ganho de participação em servidores e recuperação técnica acima da média móvel.' }
     ];
 
-    let dynamicStocks = STOCKS_BASE.map(s => ({ ...s, score: s.baseScore, newsHit: '' }));
+    let dynamicStocks = STOCKS_BASE.map(s => ({
+      ...s,
+      score: s.baseScore,
+      newsHit: '',
+      quoteLive: false
+    }));
 
     const FUNDS_DB = [
       { ticker: 'HGLG11', type: 'Logística', vp: 'R$ 156,40', pvp: '0,97', ytd: '+9,8%', dy: '8,6% a.a.', reason: 'Galpões logísticos AAA com baixa vacância e negociado com leve desconto patrimonial.' },
@@ -1149,7 +1161,7 @@
       localStorage.setItem('cp_gemini', state.geminiKey);
       localStorage.setItem('cp_brapi', state.brapiToken);
       updateClockAndMarkets();
-      fetchLiveNewsAndAnalyze();
+      refreshMarketAndNews();
       fetchLiveQuotes();
       closeDrawer();
     });
@@ -1203,11 +1215,12 @@
       document.getElementById('marketTickerContent').innerHTML = items.map(i => `<span class="mkt-pill">${i}</span>`).join('');
     }
 
-    // --- GOOGLE NEWS OFFICIAL BUSINESS TOPIC + EXACT WORD MATCHING ---
+    // --- LIVE STOCK QUOTES (B3 + EUA) + FILTERED MARKET NEWS ---
     const BLOCKED_WORDS = [
       'bolsa família', 'bolsa familia', 'bolsa-atleta', 'bolsa atleta',
       'bolsa de estudo', 'bolsa de estudos', 'vestibular', 'cadastro de bolsa',
-      'processo seletivo', 'inscrições para bolsa', 'edital'
+      'processo seletivo', 'inscrições para bolsa', 'edital', 'lotofácil',
+      'mega-sena', 'quina', 'lotomania', 'sorteio'
     ];
 
     function hasWholeKeyword(text, keyword) {
@@ -1216,37 +1229,62 @@
       return regex.test(text);
     }
 
-    async function fetchLiveNewsAndAnalyze() {
-      const syncStatus = document.getElementById('newsSyncStatus');
-      const engineBadge = document.getElementById('aiEngineBadge');
-      syncStatus.textContent = '📡 Buscando manchetes de Economia & Negócios...';
-
-      let fetchedItems = [];
-      // Topic oficial BUSINESS (Negócios/Economia) do Google News Brasil
-      const topicRss = encodeURIComponent('https://news.google.com/rss/headlines/section/topic/BUSINESS?hl=pt-BR&gl=BR&ceid=BR:pt-419');
+    async function fetchLiveStockPrices() {
+      const symbols = STOCKS_BASE.map(s => s.yahoo).join(',');
+      const targetUrl = `https://query1.finance.yahoo.com/v7/finance/quote?symbols=${encodeURIComponent(symbols)}`;
+      const proxyUrl = `https://api.allorigins.win/raw?url=${encodeURIComponent(targetUrl)}&_=${Date.now()}`;
 
       try {
-        const res = await fetch(`https://api.rss2json.com/v1/api.json?rss_url=${topicRss}`);
+        const res = await fetch(proxyUrl, { cache: 'no-store' });
         if (res.ok) {
-          const data = await res.json();
-          if (data.status === 'ok' && Array.isArray(data.items) && data.items.length > 0) {
-            fetchedItems = data.items
-              .filter(item => {
-                const t = (item.title || '').toLowerCase();
-                return !BLOCKED_WORDS.some(bad => t.includes(bad));
-              })
-              .slice(0, 12)
-              .map(item => ({
-                title: item.title,
-                link: item.link || `https://www.google.com/search?q=${encodeURIComponent(item.title)}&tbm=nws`
-              }));
-          }
+          const json = await res.json();
+          const quotes = json?.quoteResponse?.result || [];
+          const map = {};
+          quotes.forEach(q => {
+            if (q.symbol && typeof q.regularMarketPrice === 'number') {
+              map[q.symbol] = {
+                price: q.regularMarketPrice,
+                change: typeof q.regularMarketChangePercent === 'number' ? q.regularMarketChangePercent : 0
+              };
+            }
+          });
+          return map;
         }
       } catch (_) {}
+      return {};
+    }
 
+    async function refreshMarketAndNews() {
+      const syncStatus = document.getElementById('newsSyncStatus');
+      const engineBadge = document.getElementById('aiEngineBadge');
+      syncStatus.textContent = '📡 Sincronizando cotações B3/EUA e notícias...';
+
+      const query = encodeURIComponent('(Ibovespa OR "ações" OR Nasdaq OR Petrobras OR Vale OR Nvidia OR Itaú OR Selic OR dólar) -lotofacil -megasena -familia -atleta when:2d');
+      const newsRss = encodeURIComponent(`https://news.google.com/rss/search?q=${query}&hl=pt-BR&gl=BR&ceid=BR:pt-419`);
+
+      const [newsRes, liveQuoteMap] = await Promise.all([
+        fetch(`https://api.rss2json.com/v1/api.json?rss_url=${newsRss}`).then(r => r.ok ? r.json() : null).catch(() => null),
+        fetchLiveStockPrices()
+      ]);
+
+      let fetchedItems = [];
+      if (newsRes && newsRes.status === 'ok' && Array.isArray(newsRes.items)) {
+        fetchedItems = newsRes.items
+          .filter(item => {
+            const t = (item.title || '').toLowerCase();
+            return !BLOCKED_WORDS.some(bad => t.includes(bad));
+          })
+          .slice(0, 14)
+          .map(item => ({
+            title: item.title,
+            link: item.link || `https://www.google.com/search?q=${encodeURIComponent(item.title)}&tbm=nws`
+          }));
+      }
+
+      const liveQuotesCount = Object.keys(liveQuoteMap).length;
       if (fetchedItems.length > 0) {
         state.liveNews = fetchedItems;
-        syncStatus.innerHTML = `📰 Economia Ao Vivo (${fetchedItems.length} notícias) • <a href="#" id="openNewsAuditBtn" style="color:var(--primary); font-weight:800; text-decoration:underline;">Ver leituras</a>`;
+        syncStatus.innerHTML = `📰 ${fetchedItems.length} notícias • ${liveQuotesCount > 0 ? liveQuotesCount + ' cotações reais' : 'Radar ativo'} • <a href="#" id="openNewsAuditBtn" style="color:var(--primary); font-weight:800; text-decoration:underline;">Ver leituras</a>`;
       } else {
         state.liveNews = FALLBACK_NEWS;
         syncStatus.textContent = '📰 Radar Notícias (Feed Local)';
@@ -1259,11 +1297,11 @@
 
       if (state.geminiKey && state.geminiKey.startsWith('AIza')) {
         engineBadge.textContent = '🤖 IA Gemini Analisando...';
-        const aiSuccess = await analyzeWithGemini(state.liveNews.map(n => n.title));
-        engineBadge.textContent = aiSuccess ? '🤖 IA Gemini Ativa' : '⚡ Motor Automático Ativo';
+        const aiSuccess = await analyzeWithGemini(state.liveNews.map(n => n.title), liveQuoteMap);
+        engineBadge.textContent = aiSuccess ? '🤖 IA Gemini Ativa' : '⚡ Motor Automático + Pregão';
       } else {
-        engineBadge.textContent = '⚡ Motor Automático (Sem Chave)';
-        analyzeLocallyWithKeywords(state.liveNews.map(n => n.title));
+        engineBadge.textContent = liveQuotesCount > 0 ? '⚡ Motor Automático + Pregão Real' : '⚡ Motor Automático (Sem Chave)';
+        analyzeLocallyWithMarketData(state.liveNews.map(n => n.title), liveQuoteMap);
       }
 
       const auditBtn = document.getElementById('openNewsAuditBtn');
@@ -1277,28 +1315,45 @@
       renderStocks();
     }
 
-    function analyzeLocallyWithKeywords(headlines) {
+    function analyzeLocallyWithMarketData(headlines, liveQuoteMap) {
       dynamicStocks = STOCKS_BASE.map(stock => {
-        let boost = 0;
-        let matchedHeadline = '';
+        const q = liveQuoteMap[stock.yahoo];
+        const priceNum = q ? q.price : stock.priceNum;
+        const changePct = q ? q.change : stock.changePct;
+        const quoteLive = Boolean(q);
 
+        // Pontuação por desempenho real no pregão (-3 a +4 pts)
+        let marketMomentumPts = 0;
+        if (quoteLive) {
+          if (changePct >= 2.0) marketMomentumPts = 4;
+          else if (changePct >= 0.8) marketMomentumPts = 2;
+          else if (changePct <= -2.0) marketMomentumPts = -3;
+          else if (changePct <= -0.8) marketMomentumPts = -1;
+        }
+
+        // Pontuação por manchetes reais
+        let newsBoost = 0;
+        let matchedHeadline = '';
         for (const h of headlines) {
           if (stock.keywords.some(kw => hasWholeKeyword(h, kw))) {
-            boost += 3;
+            newsBoost += 3;
             if (!matchedHeadline) matchedHeadline = h;
           }
         }
 
-        const finalScore = Math.min(99, stock.baseScore + boost);
+        const finalScore = Math.max(60, Math.min(99, stock.baseScore + marketMomentumPts + newsBoost));
         return {
           ...stock,
+          priceNum,
+          changePct,
+          quoteLive,
           score: finalScore,
           newsHit: matchedHeadline
         };
       });
     }
 
-    async function analyzeWithGemini(headlines) {
+    async function analyzeWithGemini(headlines, liveQuoteMap) {
       try {
         const tickersList = STOCKS_BASE.map(s => s.ticker).join(', ');
         const prompt = `Você é um analista financeiro. Com base nestas manchetes reais de hoje:\n${headlines.map((h, i) => `${i + 1}. ${h}`).join('\n')}\n\nAvalie o impacto de curto prazo para estes tickers: ${tickersList}.\nResponda APENAS com um JSON válido no formato: {"TICKER": {"delta": 2, "nota": "Motivo curto em 1 frase"}} onde delta vai de -4 a +5. Sem markdown.`;
@@ -1312,7 +1367,7 @@
         });
 
         if (!resp.ok) {
-          analyzeLocallyWithKeywords(headlines);
+          analyzeLocallyWithMarketData(headlines, liveQuoteMap);
           return false;
         }
 
@@ -1322,17 +1377,23 @@
         const parsed = JSON.parse(cleaned);
 
         dynamicStocks = STOCKS_BASE.map(stock => {
+          const q = liveQuoteMap[stock.yahoo];
+          const priceNum = q ? q.price : stock.priceNum;
+          const changePct = q ? q.change : stock.changePct;
           const aiItem = parsed[stock.ticker];
           const delta = aiItem && typeof aiItem.delta === 'number' ? aiItem.delta : 0;
           return {
             ...stock,
+            priceNum,
+            changePct,
+            quoteLive: Boolean(q),
             score: Math.max(60, Math.min(99, stock.baseScore + delta)),
             newsHit: aiItem?.nota ? `Gemini IA: ${aiItem.nota}` : ''
           };
         });
         return true;
       } catch (_) {
-        analyzeLocallyWithKeywords(headlines);
+        analyzeLocallyWithMarketData(headlines, liveQuoteMap);
         return false;
       }
     }
@@ -1340,28 +1401,42 @@
     function openNewsAuditModal() {
       const body = document.getElementById('quizBody');
       const modalTitle = document.getElementById('modalHeaderTitle');
-      if (modalTitle) modalTitle.textContent = '🔍 Auditoria: Notícias Lidas Hoje';
+      if (modalTitle) modalTitle.textContent = '🔍 Auditoria: Notícias & Cotações';
 
       const impacted = dynamicStocks.filter(s => s.newsHit);
+      const liveQuotesCount = dynamicStocks.filter(s => s.quoteLive).length;
+
       body.innerHTML = `
-        <p class="reason-text" style="margin-bottom:10px;">Veja abaixo exatamente quais manchetes o sistema leu agora e como elas alteraram a pontuação dos ativos:</p>
+        <p class="reason-text" style="margin-bottom:10px;">
+          O ranking parte de <strong>20 ações líderes de liquidez</strong> (10 B3 + 10 EUA) e recalcula o score combinando <strong>${liveQuotesCount} cotações ao vivo</strong> e as manchetes abaixo:
+        </p>
         <div style="margin-bottom:12px;">
-          <strong style="font-size:12px; color:var(--primary);">✅ Ativos Impactados Pelas Notícias (${impacted.length}):</strong>
+          <strong style="font-size:12px; color:var(--primary);">✅ Ativos com Catalisador em Notícia Hoje (${impacted.length}):</strong>
           ${impacted.length === 0
-            ? '<p class="reason-text" style="margin-top:4px;">Nenhuma manchete citou diretamente os setores dos 20 ativos nesta rodada; prevaleceu o score técnico.</p>'
+            ? '<p class="reason-text" style="margin-top:4px;">Nenhuma manchete citou diretamente os setores dos 20 ativos nesta rodada; prevaleceu o score técnico + variação do pregão.</p>'
             : impacted.map(s => `
               <div class="help-box" style="margin-top:6px;">
-                <strong>${s.ticker}</strong> (Score ${s.baseScore} → <strong>${s.score}</strong>)<br/>
+                <strong>${s.ticker}</strong> (Base ${s.baseScore} → <strong>Score ${s.score}</strong>)<br/>
                 📰 <em>"${s.newsHit}"</em>
               </div>
             `).join('')}
         </div>
-        <strong style="font-size:12px;">📡 Todas as Manchetes de Economia Capturadas:</strong>
+        <strong style="font-size:12px;">📡 Todas as Manchetes de Mercado Capturadas:</strong>
         <ul style="padding-left:16px; margin-top:6px; font-size:11px; color:var(--text-muted);">
           ${state.liveNews.map(n => `<li style="margin-bottom:6px;">${n.title}</li>`).join('')}
         </ul>
       `;
       quizModal.classList.add('open');
+    }
+
+    function formatStockPrice(item) {
+      const formattedVal = item.priceNum.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      return item.market === 'B3' ? `R$ ${formattedVal}` : `US$ ${formattedVal}`;
+    }
+
+    function formatChangePct(pct) {
+      const sign = pct >= 0 ? '+' : '';
+      return `${sign}${pct.toFixed(2).replace('.', ',')}%`;
     }
 
     // --- RENDER TOP 10 STOCKS ---
@@ -1393,7 +1468,7 @@
             </div>
             <div class="score-box">
               <span class="score-pill">Score ${item.score}/100 • ${item.signal}</span>
-              <div class="price-text">${item.price} <span class="val-green" style="font-size:11px;">(${item.change})</span></div>
+              <div class="price-text">${formatStockPrice(item)} <span class="${item.changePct >= 0 ? 'val-green' : 'val-red'}" style="font-size:11px;">(${formatChangePct(item.changePct)})</span></div>
             </div>
           </div>
           <p class="reason-text">${item.reason}</p>
@@ -1748,7 +1823,7 @@
 
     // --- INIT & TIMERS ---
     document.getElementById('refreshAllBtn').addEventListener('click', () => {
-      fetchLiveNewsAndAnalyze();
+      refreshMarketAndNews();
       fetchLiveQuotes();
       renderFunds();
     });
@@ -1758,12 +1833,12 @@
     renderFunds();
     renderProfileHighlight();
     updateClockAndMarkets();
-    fetchLiveNewsAndAnalyze();
+    refreshMarketAndNews();
     fetchLiveQuotes();
 
     setInterval(updateClockAndMarkets, 1000);
     setInterval(fetchLiveQuotes, 60000);
-    setInterval(fetchLiveNewsAndAnalyze, 300000);
+    setInterval(refreshMarketAndNews, 300000);
 
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
