@@ -71,7 +71,7 @@
       padding-bottom: 92px;
     }
 
-    /* Fixed Top Shell: 100% travado no topo em qualquer navegador mobile */
+    /* Fixed Top Shell: 100% travado no topo */
     .fixed-shell {
       position: fixed;
       top: 0;
@@ -187,6 +187,7 @@
       height: 34px;
       overflow: hidden;
       border-bottom: 1px solid #1e293b;
+      cursor: pointer;
     }
 
     .ticker-tag {
@@ -202,7 +203,8 @@
       white-space: nowrap;
       z-index: 2;
       flex-shrink: 0;
-      text-decoration: none;
+      border: none;
+      cursor: pointer;
     }
 
     .ticker-track {
@@ -220,7 +222,7 @@
       gap: 32px;
       white-space: nowrap;
       padding-left: 100%;
-      animation: marqueeNews 55s linear infinite;
+      animation: marqueeNews 52s linear infinite;
     }
 
     .ticker-bar:hover .ticker-content,
@@ -370,8 +372,23 @@
       font-weight: 800;
       color: var(--primary-text);
       background: var(--primary-soft);
-      padding: 2px 7px;
+      padding: 3px 8px;
       border-radius: 6px;
+    }
+
+    .audit-pill-btn {
+      background: var(--surface);
+      color: var(--primary);
+      border: 1px solid var(--primary);
+      font-size: 11px;
+      font-weight: 800;
+      padding: 4px 9px;
+      border-radius: 7px;
+      cursor: pointer;
+    }
+
+    .audit-pill-btn:active {
+      transform: scale(0.97);
     }
 
     /* Filter Pills */
@@ -797,14 +814,14 @@
       <button class="refresh-btn" id="refreshAllBtn">🔄 Atualizar</button>
     </header>
 
-    <!-- Ticker 1: RADAR NEWS -->
-    <div class="ticker-bar">
-      <a class="ticker-tag" href="https://news.google.com/search?q=Ibovespa+OR+Nasdaq+OR+%22mercado+financeiro%22&hl=pt-BR&gl=BR&ceid=BR:pt-419" target="_blank" rel="noopener noreferrer">
+    <!-- Ticker 1: RADAR NEWS (tocar abre o painel completo de notícias) -->
+    <div class="ticker-bar" id="radarNewsBar">
+      <button type="button" class="ticker-tag" id="radarNewsBtn">
         📰 RADAR NEWS
-      </a>
+      </button>
       <div class="ticker-track">
         <div class="ticker-content" id="newsTickerContent">
-          <span class="news-link">📡 Buscando manchetes de bolsa e ações em tempo real...</span>
+          <span class="news-link">📡 Buscando manchetes de bolsa em tempo real...</span>
         </div>
       </div>
     </div>
@@ -830,8 +847,11 @@
         </div>
 
         <div class="engine-bar">
-          <span id="newsSyncStatus">📰 Carregando feed de mercados...</span>
-          <span class="engine-badge" id="aiEngineBadge">⚡ Motor Automático Ativo</span>
+          <div style="display:flex; flex-direction:column; gap:4px; flex:1; min-width:170px;">
+            <span id="newsSyncStatus">📰 Carregando feed de mercados...</span>
+            <span class="engine-badge" id="aiEngineBadge" style="width:fit-content;">⚡ Motor Automático Ativo</span>
+          </div>
+          <button type="button" class="audit-pill-btn" id="openNewsAuditBtn">📰 Ver Leituras (10)</button>
         </div>
 
         <div class="filter-row">
@@ -978,6 +998,11 @@
       <button class="menu-btn" id="closeMenuBtn" aria-label="Fechar Menu">✕</button>
     </div>
 
+    <button class="drawer-item" id="drawerNewsBtn">
+      <span>📰 Todas as Notícias & Auditoria</span>
+      <span>Abrir →</span>
+    </button>
+
     <button class="drawer-item" id="toggleThemeBtn">
       <span>🌓 Tema Escuro</span>
       <span id="themeStateLabel">Desativado</span>
@@ -1035,6 +1060,26 @@
   </div>
 
   <script>
+    const FALLBACK_NEWS = [
+      { title: "Ibovespa acompanha fluxo estrangeiro na B3 e desempenho de bancos e commodities", link: "https://news.google.com/search?q=Ibovespa+mercado+financeiro+hoje&hl=pt-BR&gl=BR&ceid=BR:pt-419" },
+      { title: "Setor de tecnologia e semicondutores nos EUA segue no radar dos investidores globais", link: "https://news.google.com/search?q=acoes+tecnologia+EUA+Nasdaq+hoje&hl=pt-BR&gl=BR&ceid=BR:pt-419" },
+      { title: "Petrobras e setor de petróleo reagem à cotação do barril Brent no mercado internacional", link: "https://news.google.com/search?q=Petrobras+petroleo+Brent+hoje&hl=pt-BR&gl=BR&ceid=BR:pt-419" },
+      { title: "Itaú e grandes bancos mantêm foco em dividendos e margem financeira com Selic elevada", link: "https://news.google.com/search?q=Itau+bancos+Selic+hoje&hl=pt-BR&gl=BR&ceid=BR:pt-419" },
+      { title: "Fundos Imobiliários mantêm dividendos atrativos e foco em P/VP descontado", link: "https://news.google.com/search?q=fundos+imobiliarios+dividendos+hoje&hl=pt-BR&gl=BR&ceid=BR:pt-419" },
+      { title: "Dólar e câmbio influenciam exportadoras brasileiras como WEG e Vale", link: "https://news.google.com/search?q=dolar+hoje+mercado+financeiro&hl=pt-BR&gl=BR&ceid=BR:pt-419" }
+    ];
+
+    function loadCachedNews() {
+      try {
+        const raw = localStorage.getItem('cp_cached_news');
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        }
+      } catch (_) {}
+      return FALLBACK_NEWS;
+    }
+
     // --- STATE & LIVE DATA ---
     const state = {
       activeTab: 'acoes',
@@ -1050,19 +1095,13 @@
         SOL: 218,
         USDBRL: 5.75
       },
-      liveNews: [],
+      liveNews: loadCachedNews(),
+      liveQuoteMap: {},
+      newsSourceLabel: 'Cache Rápido',
       apiLive: false,
       lastSync: '--:--:--'
     };
 
-    const FALLBACK_NEWS = [
-      { title: "Ibovespa acompanha fluxo estrangeiro na B3 e desempenho de bancos e commodities", link: "https://news.google.com/search?q=Ibovespa+mercado+financeiro+hoje&hl=pt-BR&gl=BR&ceid=BR:pt-419" },
-      { title: "Setor de tecnologia e semicondutores nos EUA segue no radar dos investidores globais", link: "https://news.google.com/search?q=acoes+tecnologia+EUA+Nasdaq+hoje&hl=pt-BR&gl=BR&ceid=BR:pt-419" },
-      { title: "Fundos Imobiliários mantêm dividendos atrativos e foco em P/VP descontado", link: "https://news.google.com/search?q=fundos+imobiliarios+dividendos+hoje&hl=pt-BR&gl=BR&ceid=BR:pt-419" },
-      { title: "Bitcoin e criptomoedas operam 24/7 com alta liquidez internacional", link: "https://news.google.com/search?q=Bitcoin+cotacao+hoje&hl=pt-BR&gl=BR&ceid=BR:pt-419" }
-    ];
-
-    // Palavras-chave exclusivas por empresa/setor para evitar falsos positivos cruzados
     const STOCKS_BASE = [
       // B3 (10)
       { ticker: 'PETR4', yahoo: 'PETR4.SA', market: 'B3', name: 'Petrobras PN', priceNum: 38.40, changePct: 1.45, baseScore: 91, keywords: ['petrobras', 'petr4', 'petróleo', 'petroleo', 'brent'], signal: 'Alta Forte', reason: 'Fluxo comprador institucional e suporte gráfico respeitado na média de 21 períodos.' },
@@ -1110,6 +1149,18 @@
       { ticker: 'XPLG11', type: 'Logística', vp: 'R$ 110,40', pvp: '0,92', ytd: '+8,7%', dy: '8,9% a.a.', reason: 'Contratos estáveis com grandes varejistas e preço descontado frente ao patrimônio.' }
     ];
 
+    // --- HELPER: FETCH WITH FAST TIMEOUT ---
+    async function fetchWithTimeout(url, options = {}, timeoutMs = 3500) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
+      try {
+        const res = await fetch(url, { ...options, signal: controller.signal });
+        return res;
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
     // --- THEME & NAVIGATION ---
     function applyTheme() {
       document.body.classList.toggle('dark', state.darkMode);
@@ -1143,6 +1194,19 @@
     document.getElementById('closeMenuBtn').addEventListener('click', closeDrawer);
     drawerOverlay.addEventListener('click', closeDrawer);
 
+    document.getElementById('drawerNewsBtn').addEventListener('click', () => {
+      closeDrawer();
+      openNewsAuditModal();
+    });
+
+    document.getElementById('radarNewsBar').addEventListener('click', (e) => {
+      if (!e.target.closest('a')) {
+        openNewsAuditModal();
+      }
+    });
+
+    document.getElementById('openNewsAuditBtn').addEventListener('click', openNewsAuditModal);
+
     // Clear PWA cache button
     document.getElementById('clearCacheBtn').addEventListener('click', async () => {
       try {
@@ -1171,8 +1235,7 @@
       localStorage.setItem('cp_gemini', state.geminiKey);
       localStorage.setItem('cp_brapi', state.brapiToken);
       updateClockAndMarkets();
-      refreshMarketAndNews();
-      fetchLiveQuotes();
+      syncAllFast();
       closeDrawer();
     });
 
@@ -1225,7 +1288,7 @@
       document.getElementById('marketTickerContent').innerHTML = items.map(i => `<span class="mkt-pill">${i}</span>`).join('');
     }
 
-    // --- LIVE QUOTES (BRAPI + YAHOO v8 CHART) & SENTIMENT-AWARE NEWS ---
+    // --- FAST INDEPENDENT NEWS & QUOTES ENGINE ---
     const BLOCKED_WORDS = [
       'bolsa família', 'bolsa familia', 'bolsa-atleta', 'bolsa atleta',
       'bolsa de estudo', 'bolsa de estudos', 'vestibular', 'cadastro de bolsa',
@@ -1249,7 +1312,6 @@
 
     function detectHeadlineSentiment(headline) {
       const lower = headline.toLowerCase();
-      // Dólar em alta favorece exportadoras dolarizadas (WEGE3)
       if ((lower.includes('dólar dispara') || lower.includes('dólar sobe')) && !lower.includes('escândalo')) {
         return 1;
       }
@@ -1259,11 +1321,69 @@
       return 1;
     }
 
+    function applyNewsToTickerAndUI() {
+      document.getElementById('newsTickerContent').innerHTML = state.liveNews.map(n => {
+        const searchUrl = `https://www.google.com/search?q=${encodeURIComponent(n.title)}&tbm=nws`;
+        return `<a class="news-link" href="${searchUrl}" target="_blank" rel="noopener noreferrer">📰 ${n.title} ↗</a>`;
+      }).join('');
+
+      const auditBtn = document.getElementById('openNewsAuditBtn');
+      if (auditBtn) {
+        auditBtn.textContent = `📰 Ver Leituras (${state.liveNews.length})`;
+      }
+    }
+
+    async function fetchNewsFast() {
+      const syncStatus = document.getElementById('newsSyncStatus');
+      syncStatus.textContent = `📰 ${state.liveNews.length} notícias (${state.newsSourceLabel}) • Atualizando...`;
+
+      const rss1 = encodeURIComponent('https://news.google.com/rss/headlines/section/topic/BUSINESS?hl=pt-BR&gl=BR&ceid=BR:pt-419');
+      const rss2 = encodeURIComponent('https://www.infomoney.com.br/feed/');
+
+      const parseRssJson = async (rssEncoded, sourceName) => {
+        const res = await fetchWithTimeout(`https://api.rss2json.com/v1/api.json?rss_url=${rssEncoded}`, {}, 3800);
+        if (!res.ok) throw new Error('rss_fail');
+        const data = await res.json();
+        if (data.status !== 'ok' || !Array.isArray(data.items)) throw new Error('rss_empty');
+        const clean = data.items
+          .filter(item => {
+            const t = (item.title || '').toLowerCase();
+            return t.length > 12 && !BLOCKED_WORDS.some(bad => t.includes(bad));
+          })
+          .slice(0, 12)
+          .map(item => ({
+            title: item.title,
+            link: item.link || `https://www.google.com/search?q=${encodeURIComponent(item.title)}&tbm=nws`
+          }));
+        if (clean.length === 0) throw new Error('rss_filtered_empty');
+        return { items: clean, sourceName };
+      };
+
+      try {
+        // Race: pega o feed que responder mais rápido primeiro!
+        const winner = await Promise.any([
+          parseRssJson(rss1, 'Google Finanças'),
+          parseRssJson(rss2, 'InfoMoney')
+        ]);
+
+        state.liveNews = winner.items;
+        state.newsSourceLabel = winner.sourceName;
+        try { localStorage.setItem('cp_cached_news', JSON.stringify(winner.items)); } catch (_) {}
+      } catch (_) {
+        // Mantém cache salvo ou fallback sem travar
+      }
+
+      const liveQuotesCount = Object.keys(state.liveQuoteMap).length;
+      syncStatus.textContent = `📰 ${state.liveNews.length} notícias (${state.newsSourceLabel}) • ${liveQuotesCount} cotações`;
+      applyNewsToTickerAndUI();
+      await recalculateScoresAndRender();
+    }
+
     async function fetchSingleYahooChart(yahooSymbol) {
       try {
         const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(yahooSymbol)}?interval=1d&range=1d`;
-        const proxy = `https://api.allorigins.win/raw?url=${encodeURIComponent(url)}&_=${Date.now()}`;
-        const res = await fetch(proxy, { cache: 'no-store' });
+        const proxy = `https://api.allorigins.win/raw?url=${encodeURIComponent(url)}`;
+        const res = await fetchWithTimeout(proxy, {}, 3500);
         if (res.ok) {
           const data = await res.json();
           const meta = data?.chart?.result?.[0]?.meta;
@@ -1277,95 +1397,60 @@
       return null;
     }
 
-    async function fetchLiveStockPrices() {
-      const map = {};
+    async function fetchStockQuotesFast() {
+      const map = { ...state.liveQuoteMap };
 
-      // 1. Consulta brapi.dev (funciona gratuito para ações de teste ou com token do usuário)
-      try {
-        const b3Tickers = state.brapiToken
-          ? STOCKS_BASE.filter(s => s.market === 'B3').map(s => s.ticker).join(',')
-          : 'PETR4,VALE3,ITUB4,MGLU3';
-        const tokenParam = state.brapiToken ? `?token=${encodeURIComponent(state.brapiToken)}` : '';
-        const bRes = await fetch(`https://brapi.dev/api/quote/${b3Tickers}${tokenParam}`, { cache: 'no-store' });
-        if (bRes.ok) {
-          const bJson = await bRes.json();
-          (bJson.results || []).forEach(r => {
-            if (r.symbol && typeof r.regularMarketPrice === 'number') {
-              map[r.symbol + '.SA'] = {
-                price: r.regularMarketPrice,
-                change: typeof r.regularMarketChangePercent === 'number' ? r.regularMarketChangePercent : 0
-              };
-            }
-          });
-        }
-      } catch (_) {}
+      // 1. B3 via brapi.dev (rápido e direto, sem proxy)
+      const b3Promise = (async () => {
+        try {
+          const b3Tickers = state.brapiToken
+            ? STOCKS_BASE.filter(s => s.market === 'B3').map(s => s.ticker).join(',')
+            : 'PETR4,VALE3,ITUB4,MGLU3';
+          const tokenParam = state.brapiToken ? `?token=${encodeURIComponent(state.brapiToken)}` : '';
+          const bRes = await fetchWithTimeout(`https://brapi.dev/api/quote/${b3Tickers}${tokenParam}`, {}, 3500);
+          if (bRes.ok) {
+            const bJson = await bRes.json();
+            (bJson.results || []).forEach(r => {
+              if (r.symbol && typeof r.regularMarketPrice === 'number') {
+                map[r.symbol + '.SA'] = {
+                  price: r.regularMarketPrice,
+                  change: typeof r.regularMarketChangePercent === 'number' ? r.regularMarketChangePercent : 0
+                };
+              }
+            });
+          }
+        } catch (_) {}
+      })();
 
-      // 2. Consulta líderes dos EUA via Yahoo v8 Chart em paralelo
+      // 2. EUA líderes em paralelo com timeout curto
       const usTop = ['NVDA', 'MSFT', 'AAPL', 'AMZN', 'META', 'GOOGL'];
-      const usResults = await Promise.all(usTop.map(sym => fetchSingleYahooChart(sym)));
-      usTop.forEach((sym, i) => {
-        if (usResults[i]) map[sym] = usResults[i];
-      });
+      const usPromise = Promise.all(
+        usTop.map(async sym => {
+          const q = await fetchSingleYahooChart(sym);
+          if (q) map[sym] = q;
+        })
+      );
 
-      return map;
+      await Promise.all([b3Promise, usPromise]);
+      state.liveQuoteMap = map;
+
+      const liveQuotesCount = Object.keys(state.liveQuoteMap).length;
+      document.getElementById('newsSyncStatus').textContent = `📰 ${state.liveNews.length} notícias (${state.newsSourceLabel}) • ${liveQuotesCount} cotações`;
+      await recalculateScoresAndRender();
     }
 
-    async function refreshMarketAndNews() {
-      const syncStatus = document.getElementById('newsSyncStatus');
+    async function recalculateScoresAndRender() {
       const engineBadge = document.getElementById('aiEngineBadge');
-      syncStatus.textContent = '📡 Sincronizando cotações B3/EUA e notícias...';
-
-      const query = encodeURIComponent('(Ibovespa OR Nasdaq OR Petrobras OR Vale OR Nvidia OR Itaú OR Selic OR "mercado financeiro") -lotofacil -megasena -familia -atleta -prefeitura when:2d');
-      const newsRss = encodeURIComponent(`https://news.google.com/rss/search?q=${query}&hl=pt-BR&gl=BR&ceid=BR:pt-419`);
-
-      const [newsRes, liveQuoteMap] = await Promise.all([
-        fetch(`https://api.rss2json.com/v1/api.json?rss_url=${newsRss}`).then(r => r.ok ? r.json() : null).catch(() => null),
-        fetchLiveStockPrices()
-      ]);
-
-      let fetchedItems = [];
-      if (newsRes && newsRes.status === 'ok' && Array.isArray(newsRes.items)) {
-        fetchedItems = newsRes.items
-          .filter(item => {
-            const t = (item.title || '').toLowerCase();
-            return !BLOCKED_WORDS.some(bad => t.includes(bad));
-          })
-          .slice(0, 12)
-          .map(item => ({
-            title: item.title,
-            link: item.link || `https://www.google.com/search?q=${encodeURIComponent(item.title)}&tbm=nws`
-          }));
-      }
-
-      const liveQuotesCount = Object.keys(liveQuoteMap).length;
-      if (fetchedItems.length > 0) {
-        state.liveNews = fetchedItems;
-        syncStatus.innerHTML = `📰 ${fetchedItems.length} notícias • ${liveQuotesCount} cotações reais • <a href="#" id="openNewsAuditBtn" style="color:var(--primary); font-weight:800; text-decoration:underline;">Ver leituras</a>`;
-      } else {
-        state.liveNews = FALLBACK_NEWS;
-        syncStatus.textContent = '📰 Radar Notícias (Feed Local)';
-      }
-
-      document.getElementById('newsTickerContent').innerHTML = state.liveNews.map(n => {
-        const searchUrl = `https://www.google.com/search?q=${encodeURIComponent(n.title)}&tbm=nws`;
-        return `<a class="news-link" href="${searchUrl}" target="_blank" rel="noopener noreferrer">📰 ${n.title} ↗</a>`;
-      }).join('');
+      const liveQuotesCount = Object.keys(state.liveQuoteMap).length;
+      const headlines = state.liveNews.map(n => n.title);
 
       if (state.geminiKey && state.geminiKey.startsWith('AIza')) {
         engineBadge.textContent = '🤖 IA Gemini Analisando...';
-        const aiSuccess = await analyzeWithGemini(state.liveNews.map(n => n.title), liveQuoteMap);
+        const aiSuccess = await analyzeWithGemini(headlines, state.liveQuoteMap);
         engineBadge.textContent = aiSuccess ? '🤖 IA Gemini Ativa' : '⚡ Motor Automático + Pregão';
       } else {
         engineBadge.textContent = liveQuotesCount > 0 ? '⚡ Motor Automático + Pregão Real' : '⚡ Motor Automático (Sem Chave)';
-        analyzeLocallyWithMarketData(state.liveNews.map(n => n.title), liveQuoteMap);
-      }
-
-      const auditBtn = document.getElementById('openNewsAuditBtn');
-      if (auditBtn) {
-        auditBtn.addEventListener('click', (e) => {
-          e.preventDefault();
-          openNewsAuditModal();
-        });
+        analyzeLocallyWithMarketData(headlines, state.liveQuoteMap);
       }
 
       renderStocks();
@@ -1378,7 +1463,6 @@
         const changePct = q ? q.change : stock.changePct;
         const quoteLive = Boolean(q);
 
-        // Pontuação por variação real no pregão (-3 a +4 pts)
         let marketMomentumPts = 0;
         if (quoteLive) {
           if (changePct >= 2.0) marketMomentumPts = 4;
@@ -1387,7 +1471,6 @@
           else if (changePct <= -0.8) marketMomentumPts = -1;
         }
 
-        // Pontuação por manchetes reais com análise de sentimento (+3 positiva / -3 negativa)
         let newsDelta = 0;
         let matchedHeadline = '';
         let matchedSentiment = 0;
@@ -1420,13 +1503,13 @@
         const tickersList = STOCKS_BASE.map(s => s.ticker).join(', ');
         const prompt = `Você é um analista financeiro. Com base nestas manchetes reais de hoje:\n${headlines.map((h, i) => `${i + 1}. ${h}`).join('\n')}\n\nAvalie o impacto de curto prazo para estes tickers: ${tickersList}.\nResponda APENAS com um JSON válido no formato: {"TICKER": {"delta": 2, "nota": "Motivo curto em 1 frase"}} onde delta vai de -5 a +5 (negativo se a notícia for ruim para a empresa). Sem markdown.`;
 
-        const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(state.geminiKey)}`, {
+        const resp = await fetchWithTimeout(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(state.geminiKey)}`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             contents: [{ parts: [{ text: prompt }] }]
           })
-        });
+        }, 6000);
 
         if (!resp.ok) {
           analyzeLocallyWithMarketData(headlines, liveQuoteMap);
@@ -1464,17 +1547,18 @@
     function openNewsAuditModal() {
       const body = document.getElementById('quizBody');
       const modalTitle = document.getElementById('modalHeaderTitle');
-      if (modalTitle) modalTitle.textContent = '🔍 Auditoria: Notícias & Cotações';
+      if (modalTitle) modalTitle.textContent = '📰 Notícias Lidas & Impacto no Ranking';
 
       const impacted = dynamicStocks.filter(s => s.newsHit);
       const liveQuotesCount = dynamicStocks.filter(s => s.quoteLive).length;
 
       body.innerHTML = `
-        <p class="reason-text" style="margin-bottom:10px;">
-          O ranking acompanha <strong>20 ações líderes de liquidez</strong> (10 B3 + 10 EUA) e recalcula o score combinando <strong>${liveQuotesCount} cotações ao vivo</strong> e o sentimento das manchetes abaixo:
-        </p>
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px;">
+          <span style="font-size:11px; color:var(--text-muted);">Fonte: <strong>${state.newsSourceLabel}</strong> • ${liveQuotesCount} cotações ao vivo</span>
+          <button type="button" class="audit-pill-btn" id="modalRefreshNewsBtn">🔄 Atualizar Agora</button>
+        </div>
         <div style="margin-bottom:12px;">
-          <strong style="font-size:12px; color:var(--primary);">📊 Ativos com Catalisador em Notícia Hoje (${impacted.length}):</strong>
+          <strong style="font-size:12px; color:var(--primary);">📊 Ativos Impactados Pelas Manchetes (${impacted.length}):</strong>
           ${impacted.length === 0
             ? '<p class="reason-text" style="margin-top:4px;">Nenhuma manchete citou diretamente os 20 tickers nesta rodada; prevaleceu o score técnico + variação do pregão.</p>'
             : impacted.map(s => `
@@ -1484,11 +1568,24 @@
               </div>
             `).join('')}
         </div>
-        <strong style="font-size:12px;">📡 Manchetes de Mercado Filtradas:</strong>
-        <ul style="padding-left:16px; margin-top:6px; font-size:11px; color:var(--text-muted);">
-          ${state.liveNews.map(n => `<li style="margin-bottom:6px;">${n.title}</li>`).join('')}
-        </ul>
+        <strong style="font-size:12px;">📡 Todas as Manchetes Capturadas (${state.liveNews.length}):</strong>
+        <div style="margin-top:6px;">
+          ${state.liveNews.map(n => {
+            const url = `https://www.google.com/search?q=${encodeURIComponent(n.title)}&tbm=nws`;
+            return `<a href="${url}" target="_blank" rel="noopener noreferrer" style="display:block; padding:8px; margin-bottom:6px; border-radius:8px; border:1px solid var(--border); background:var(--surface-alt); color:var(--text); text-decoration:none; font-size:12px; font-weight:600;">📰 ${n.title} <span style="color:var(--primary);">↗</span></a>`;
+          }).join('')}
+        </div>
       `;
+
+      const modalRefreshBtn = document.getElementById('modalRefreshNewsBtn');
+      if (modalRefreshBtn) {
+        modalRefreshBtn.addEventListener('click', async () => {
+          modalRefreshBtn.textContent = '⏳ Buscando...';
+          await fetchNewsFast();
+          openNewsAuditModal();
+        });
+      }
+
       quizModal.classList.add('open');
     }
 
@@ -1592,8 +1689,8 @@
 
       try {
         const [cryptoRes, fxRes] = await Promise.all([
-          fetch('https://api.coingecko.com/api/v3/simple/price?ids=bitcoin,ethereum,solana&vs_currencies=usd', { cache: 'no-store' }),
-          fetch('https://economia.awesomeapi.com.br/last/USD-BRL', { cache: 'no-store' })
+          fetchWithTimeout('https://api.coingecko.com/api/v3/simple/price?ids=bitcoin,ethereum,solana&vs_currencies=usd', {}, 3500),
+          fetchWithTimeout('https://economia.awesomeapi.com.br/last/USD-BRL', {}, 3500)
         ]);
 
         if (cryptoRes.ok) {
@@ -1610,7 +1707,7 @@
         }
       } catch (_) {
         try {
-          const bRes = await fetch('https://api.binance.com/api/v3/ticker/price?symbol=BTCUSDT', { cache: 'no-store' });
+          const bRes = await fetchWithTimeout('https://api.binance.com/api/v3/ticker/price?symbol=BTCUSDT', {}, 3000);
           if (bRes.ok) {
             const bData = await bRes.json();
             if (bData.price) {
@@ -1885,23 +1982,29 @@
     });
 
     // --- INIT & TIMERS ---
-    document.getElementById('refreshAllBtn').addEventListener('click', () => {
-      refreshMarketAndNews();
+    function syncAllFast() {
+      fetchNewsFast();
+      fetchStockQuotesFast();
       fetchLiveQuotes();
+    }
+
+    document.getElementById('refreshAllBtn').addEventListener('click', () => {
+      syncAllFast();
       renderFunds();
     });
 
     applyTheme();
+    applyNewsToTickerAndUI();
+    analyzeLocallyWithMarketData(state.liveNews.map(n => n.title), state.liveQuoteMap);
     renderStocks();
     renderFunds();
     renderProfileHighlight();
     updateClockAndMarkets();
-    refreshMarketAndNews();
-    fetchLiveQuotes();
+    syncAllFast();
 
     setInterval(updateClockAndMarkets, 1000);
     setInterval(fetchLiveQuotes, 60000);
-    setInterval(refreshMarketAndNews, 300000);
+    setInterval(fetchNewsFast, 180000);
 
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
