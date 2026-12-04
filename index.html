@@ -1020,6 +1020,10 @@
       { title: "Fundos Imobiliários mantêm foco em dividendos recorrentes e P/VP", link: "https://news.google.com/search?q=fundos+imobiliarios+B3+hoje&hl=pt-BR&gl=BR&ceid=BR:pt-419" }
     ];
 
+    const FALLBACK_CRYPTO_NEWS = [
+      { title: "Bitcoin e principais criptomoedas operam sob fluxo global e liquidez 24/7", link: "https://news.google.com/search?q=Bitcoin+criptomoedas+hoje&hl=pt-BR&gl=BR&ceid=BR:pt-419" }
+    ];
+
     const B3_FALLBACK_ASSETS = [
       { symbol: 'PETR4', name: 'Petrobras PN', price: 38.40, changePct: 1.45, rsi14: 54, sma20: 37.80, sma50: 36.90, finalScore: 88, verdict: 'Tendência Saudável', summary: 'RSI(14) em 54 e preço acima das médias de 20 e 50 períodos.' },
       { symbol: 'VALE3', name: 'Vale ON', price: 61.15, changePct: 1.10, rsi14: 52, sma20: 60.20, sma50: 59.40, finalScore: 86, verdict: 'Equilibrado', summary: 'RSI(14) em 52 com suporte sustentado acima da média de 20 períodos.' },
@@ -1040,12 +1044,19 @@
       timezone: localStorage.getItem('cp_tz') || 'auto',
       darkMode: localStorage.getItem('cp_dark') === '1',
       userProfile: localStorage.getItem('cp_profile') || '',
-      livePrices: { BTC: 49415, ETH: 1564, SOL: 63, USDBRL: 5.69 },
+      livePrices: {
+        BTC: 49415, BTC_CHG: 0,
+        ETH: 1564, ETH_CHG: 0,
+        SOL: 63, SOL_CHG: 0,
+        USDBRL: 5.69
+      },
       b3Assets: B3_FALLBACK_ASSETS,
       b3Funds: FUNDS_FALLBACK,
       b3DayTrade: [],
+      cryptoDayTrade: [],
       liveNews: FALLBACK_NEWS,
       fiiNews: FALLBACK_NEWS,
+      cryptoNews: FALLBACK_CRYPTO_NEWS,
       engineLabel: 'Aguardando /api/radar',
       fiiEngineLabel: 'Aguardando /api/radar',
       modeLabel: 'B3',
@@ -1204,6 +1215,23 @@
         if (Array.isArray(data.dayTrade)) {
           state.b3DayTrade = data.dayTrade;
         }
+        if (Array.isArray(data.cryptoDayTrade) && data.cryptoDayTrade.length > 0) {
+          state.cryptoDayTrade = data.cryptoDayTrade;
+        }
+        if (Array.isArray(data.cryptoQuotes)) {
+          for (const q of data.cryptoQuotes) {
+            if (q.code === 'BTC' && q.price) {
+              state.livePrices.BTC = q.price;
+              state.livePrices.BTC_CHG = Number(q.changePct24h || 0);
+            } else if (q.code === 'ETH' && q.price) {
+              state.livePrices.ETH = q.price;
+              state.livePrices.ETH_CHG = Number(q.changePct24h || 0);
+            } else if (q.code === 'SOL' && q.price) {
+              state.livePrices.SOL = q.price;
+              state.livePrices.SOL_CHG = Number(q.changePct24h || 0);
+            }
+          }
+        }
         if (Array.isArray(data.headlines) && data.headlines.length > 0) {
           state.liveNews = data.headlines.map(title => ({
             title,
@@ -1212,6 +1240,12 @@
         }
         if (Array.isArray(data.fiiHeadlines) && data.fiiHeadlines.length > 0) {
           state.fiiNews = data.fiiHeadlines.map(title => ({
+            title,
+            link: `https://www.google.com/search?q=${encodeURIComponent(title)}&tbm=nws`
+          }));
+        }
+        if (Array.isArray(data.cryptoHeadlines) && data.cryptoHeadlines.length > 0) {
+          state.cryptoNews = data.cryptoHeadlines.map(title => ({
             title,
             link: `https://www.google.com/search?q=${encodeURIComponent(title)}&tbm=nws`
           }));
@@ -1234,6 +1268,7 @@
       }
 
       applyNewsToTickerAndUI();
+      updateClockAndMarkets();
       renderStocks();
       renderFunds();
       renderDayTrade();
@@ -1421,15 +1456,24 @@
 
       try {
         const [cryptoRes, fxRes] = await Promise.all([
-          fetchWithTimeout('https://api.coingecko.com/api/v3/simple/price?ids=bitcoin,ethereum,solana&vs_currencies=usd', {}, 3500),
+          fetchWithTimeout('https://api.coingecko.com/api/v3/simple/price?ids=bitcoin,ethereum,solana&vs_currencies=usd&include_24hr_change=true', {}, 3500),
           fetchWithTimeout('https://economia.awesomeapi.com.br/last/USD-BRL', {}, 3500)
         ]);
 
         if (cryptoRes.ok) {
           const cData = await cryptoRes.json();
-          if (cData.bitcoin?.usd) state.livePrices.BTC = cData.bitcoin.usd;
-          if (cData.ethereum?.usd) state.livePrices.ETH = cData.ethereum.usd;
-          if (cData.solana?.usd) state.livePrices.SOL = cData.solana.usd;
+          if (cData.bitcoin?.usd) {
+            state.livePrices.BTC = cData.bitcoin.usd;
+            if (typeof cData.bitcoin.usd_24h_change === 'number') state.livePrices.BTC_CHG = Number(cData.bitcoin.usd_24h_change.toFixed(2));
+          }
+          if (cData.ethereum?.usd) {
+            state.livePrices.ETH = cData.ethereum.usd;
+            if (typeof cData.ethereum.usd_24h_change === 'number') state.livePrices.ETH_CHG = Number(cData.ethereum.usd_24h_change.toFixed(2));
+          }
+          if (cData.solana?.usd) {
+            state.livePrices.SOL = cData.solana.usd;
+            if (typeof cData.solana.usd_24h_change === 'number') state.livePrices.SOL_CHG = Number(cData.solana.usd_24h_change.toFixed(2));
+          }
           state.apiLive = true;
         }
 
@@ -1450,7 +1494,43 @@
     }
 
     function fmtUSD(val) {
-      return 'US$ ' + val.toLocaleString('en-US', { minimumFractionDigits: val < 1000 ? 2 : 0, maximumFractionDigits: val < 1000 ? 2 : 0 });
+      return 'US$ ' + Number(val || 0).toLocaleString('en-US', {
+        minimumFractionDigits: val < 1000 ? 2 : 0,
+        maximumFractionDigits: val < 1000 ? 2 : 0
+      });
+    }
+
+    function buildLocalCryptoFallbackCard(pair, name, price, changePct24h) {
+      const chg = Number(changePct24h || 0);
+      const isShort = chg < -0.5;
+      const dir = isShort ? 'VENDA (SHORT)' : 'COMPRA (LONG)';
+      const targetMag = Math.abs(chg) >= 2.2 ? 2.4 : 1.9;
+      const stopMag = isShort ? 1.1 : 1.2;
+      const entryLow = price * (isShort ? 0.999 : 0.997);
+      const entryHigh = price * (isShort ? 1.003 : 1.002);
+      const targetPrice = price * (isShort ? (1 - targetMag / 100) : (1 + targetMag / 100));
+      const stopPrice = price * (isShort ? (1 + stopMag / 100) : (1 - stopMag / 100));
+
+      return {
+        ticker: pair,
+        name: `${name} (${formatChangePct(chg)} 24h)`,
+        marketType: 'CRYPTO',
+        openNow: true,
+        dir,
+        score: isShort ? 85 : 86,
+        entry: `${fmtUSD(entryLow)} – ${fmtUSD(entryHigh)}`,
+        target: `${fmtUSD(targetPrice)} (${isShort ? '-' : '+'}${targetMag.toFixed(1).replace('.', ',')}%)`,
+        stop: `${fmtUSD(stopPrice)} (${isShort ? '+' : '-'}${stopMag.toFixed(1).replace('.', ',')}%)`,
+        reason: isShort
+          ? `Queda nas últimas 24h (${formatChangePct(chg)}) favorece venda a descoberto em repiques curtos com stop acima da entrada.`
+          : `Fluxo intradiário em 24h (${formatChangePct(chg)}) favorece compra com controle de risco.`,
+        formulaText: `Base 66 | Variação 24h ${formatChangePct(chg)} | Direção ${isShort ? 'Short' : 'Long'}`,
+        graphicCriteria: isShort
+          ? `Variação 24h negativa (${formatChangePct(chg)}) aciona leitura de SHORT em vez de LONG automático.`
+          : `Variação 24h (${formatChangePct(chg)}) mantém leitura de LONG com alvo e stop calculados ao vivo.`,
+        aiReason: null,
+        matchedHeadline: (state.cryptoNews[0]?.title) || null
+      };
     }
 
     function renderDayTrade() {
@@ -1458,7 +1538,7 @@
       const alertEl = document.getElementById('dayTradeHoursAlert');
 
       if (state.dtFilter === 'CRYPTO') {
-        alertEl.innerHTML = '₿ <strong>Modo Cripto 24/7 Ativo:</strong> Exibindo os setups intradiários de criptomoedas com entrada, alvo e Stop Loss calculados sobre a cotação atual em USD.';
+        alertEl.innerHTML = '₿ <strong>Modo Cripto 24/7 Ativo:</strong> Direção (LONG/SHORT), entrada, alvo, stop e notícias calculados dinamicamente sobre a variação real de 24h.';
       } else if (b3AcoesOpen || b3FutOpen) {
         alertEl.innerHTML = '🟢 <strong>Pregão B3 Aberto Agora:</strong> Setups intradiários de ações líquidas da B3 e Cripto 24/7 com entrada, alvo no mesmo dia e Stop Loss calculados ao vivo.';
       } else {
@@ -1485,60 +1565,31 @@
         };
       });
 
-      const btc = state.livePrices.BTC;
-      const sol = state.livePrices.SOL;
-      const eth = state.livePrices.ETH;
-
-      const cryptoCards = [
-        {
-          ticker: 'BTC / USDT',
-          name: 'Bitcoin (Mercado Cripto 24/7)',
-          marketType: 'CRYPTO',
-          openNow: true,
-          dir: 'COMPRA (LONG)',
-          score: 88,
-          entry: `${fmtUSD(btc * 0.997)} – ${fmtUSD(btc * 1.002)}`,
-          target: `${fmtUSD(btc * 1.021)} (+2,1%)`,
-          stop: `${fmtUSD(btc * 0.988)} (-1,2%)`,
-          reason: 'Rompimento de resistência intradiária (15m/1h) com fluxo comprador e volatilidade direcional.',
-          formulaText: 'Base 66 | Liquidez Global +10 | Rompimento 15m/1h +8 | Risco/Retorno 1:1,8 +4',
-          graphicCriteria: 'Maior profundidade de livro entre pares cripto (+10 pts), rompimento de topo intradiário nos tempos gráficos curtos (+8 pts) e assimetria positiva de ganho (+4 pts).',
-          aiReason: 'Ativo líder do mercado cripto 24/7 com fluxo institucional contínuo.',
-          matchedHeadline: null
-        },
-        {
-          ticker: 'SOL / USDT',
-          name: 'Solana (Mercado Cripto 24/7)',
-          marketType: 'CRYPTO',
-          openNow: true,
-          dir: 'COMPRA (LONG)',
-          score: 86,
-          entry: `${fmtUSD(sol * 0.996)} – ${fmtUSD(sol * 1.003)}`,
-          target: `${fmtUSD(sol * 1.028)} (+2,8%)`,
-          stop: `${fmtUSD(sol * 0.985)} (-1,5%)`,
-          reason: 'Alta velocidade de liquidez e defesa compradora acima da média exponencial de 9 períodos.',
-          formulaText: 'Base 66 | Volatilidade Intradiária +9 | Suporte EMA9 +7 | Risco/Retorno 1:1,9 +4',
-          graphicCriteria: 'Beta elevado favorece alvos curtos de +2,8% no mesmo dia (+9 pts) com defesa compradora na EMA9 (+7 pts).',
-          aiReason: 'Forte tração de volume especulativo para operações de giro rápido.',
-          matchedHeadline: null
-        },
-        {
-          ticker: 'ETH / USDT',
-          name: 'Ethereum (Mercado Cripto 24/7)',
-          marketType: 'CRYPTO',
-          openNow: true,
-          dir: 'COMPRA (LONG)',
-          score: 84,
-          entry: `${fmtUSD(eth * 0.997)} – ${fmtUSD(eth * 1.002)}`,
-          target: `${fmtUSD(eth * 1.022)} (+2,2%)`,
-          stop: `${fmtUSD(eth * 0.988)} (-1,2%)`,
-          reason: 'Acompanha fluxo institucional com relação risco/retorno favorável para saída no mesmo dia.',
-          formulaText: 'Base 66 | Liquidez +8 | Correlação BTC +6 | Risco/Retorno 1:1,8 +4',
-          graphicCriteria: 'Acompanha o movimento direcional do BTC com menor ruído de sombra (+6 pts) e stop técnico curto de -1,2% (+4 pts).',
-          aiReason: 'Boa aderência técnica aos níveis de suporte intradiário.',
-          matchedHeadline: null
-        }
-      ];
+      const cryptoCards = (state.cryptoDayTrade && state.cryptoDayTrade.length > 0)
+        ? state.cryptoDayTrade.map(item => {
+            const bd = item.breakdown || {};
+            return {
+              ticker: item.symbol,
+              name: item.name,
+              marketType: 'CRYPTO',
+              openNow: true,
+              dir: item.direction,
+              score: item.finalScore,
+              entry: `${fmtUSD(item.entryLow)} – ${fmtUSD(item.entryHigh)}`,
+              target: `${fmtUSD(item.targetPrice)} (${item.targetPct})`,
+              stop: `${fmtUSD(item.stopPrice)} (${item.stopPct})`,
+              reason: `${item.trigger} Relação Risco/Retorno ${item.riskReward}.`,
+              formulaText: bd.formulaText || 'Base 66 | Fluxo 24h + Notícias Cripto',
+              graphicCriteria: bd.graphicCriteria || '',
+              aiReason: bd.aiReason || null,
+              matchedHeadline: bd.matchedHeadline || null
+            };
+          })
+        : [
+            buildLocalCryptoFallbackCard('BTC / USDT', 'Bitcoin (Mercado Cripto 24/7)', state.livePrices.BTC, state.livePrices.BTC_CHG),
+            buildLocalCryptoFallbackCard('SOL / USDT', 'Solana (Mercado Cripto 24/7)', state.livePrices.SOL, state.livePrices.SOL_CHG),
+            buildLocalCryptoFallbackCard('ETH / USDT', 'Ethereum (Mercado Cripto 24/7)', state.livePrices.ETH, state.livePrices.ETH_CHG)
+          ];
 
       let allCards = b3AcoesOpen ? [...b3Cards, ...cryptoCards] : [...cryptoCards, ...b3Cards];
       if (state.dtFilter === 'B3') {
@@ -1547,52 +1598,55 @@
         allCards = cryptoCards;
       }
 
-      document.getElementById('dayTradeList').innerHTML = allCards.map((d, idx) => `
-        <div class="asset-card" style="opacity:${d.openNow ? '1' : '0.84'};">
-          <div class="asset-top">
-            <div>
+      document.getElementById('dayTradeList').innerHTML = allCards.map((d, idx) => {
+        const isShortDir = String(d.dir || '').includes('SHORT');
+        return `
+          <div class="asset-card" style="opacity:${d.openNow ? '1' : '0.84'};">
+            <div class="asset-top">
               <div>
-                <span class="rank-badge">#${idx + 1}</span>
-                <span class="ticker-name">${d.ticker}</span>
-                <span style="font-size:11px; color:var(--text-muted); margin-left:4px;">${d.marketType === 'B3' ? '🇧🇷 B3' : '₿ 24/7'}</span>
+                <div>
+                  <span class="rank-badge">#${idx + 1}</span>
+                  <span class="ticker-name">${d.ticker}</span>
+                  <span style="font-size:11px; color:var(--text-muted); margin-left:4px;">${d.marketType === 'B3' ? '🇧🇷 B3' : '₿ 24/7'}</span>
+                </div>
+                <div class="asset-fullname">${d.name}</div>
               </div>
-              <div class="asset-fullname">${d.name}</div>
+              <div class="score-box">
+                <span class="status-chip ${d.openNow ? 'status-open' : 'status-closed'}">
+                  ${d.openNow ? '● OPERÁVEL AGORA' : '🕒 PRÓXIMA ABERTURA'}
+                </span>
+                <div style="font-size:11px; font-weight:800; color:${isShortDir ? 'var(--danger)' : 'var(--primary)'}; margin-top:4px;">${d.dir} • ${d.score}/100</div>
+              </div>
             </div>
-            <div class="score-box">
-              <span class="status-chip ${d.openNow ? 'status-open' : 'status-closed'}">
-                ${d.openNow ? '● OPERÁVEL AGORA' : '🕒 PRÓXIMA ABERTURA'}
-              </span>
-              <div style="font-size:11px; font-weight:800; color:var(--primary); margin-top:4px;">${d.dir} • ${d.score}/100</div>
+            <div class="metrics-grid">
+              <div>
+                <span class="metric-label">Faixa de Entrada</span>
+                <span class="metric-val">${d.entry}</span>
+              </div>
+              <div>
+                <span class="metric-label">Alvo Mesmo Dia</span>
+                <span class="metric-val val-green">${d.target}</span>
+              </div>
+              <div>
+                <span class="metric-label">Stop Loss</span>
+                <span class="metric-val val-red">${d.stop}</span>
+              </div>
             </div>
+            <p class="reason-text">⚡ <strong>Gatilho Gráfico + Fluxo:</strong> ${d.reason}</p>
+            <details style="margin-top:10px;background:var(--surface-alt);border:1px solid var(--border);border-radius:10px;padding:8px 10px;font-size:12px;color:var(--text);">
+              <summary style="cursor:pointer;font-weight:700;color:var(--primary-text);list-style:none;">
+                🧮 Por que Score ${d.score}/100? (Critério Gráfico & Notícias)
+              </summary>
+              <div style="margin-top:6px;line-height:1.45;">
+                <div><strong>Fórmula do Score:</strong> ${d.formulaText}</div>
+                <div style="margin-top:4px;"><strong>Critérios Gráficos:</strong> ${d.graphicCriteria}</div>
+                ${d.aiReason ? `<div style="margin-top:4px;"><strong>Contexto IA:</strong> ${d.aiReason}</div>` : ''}
+                ${d.matchedHeadline ? `<div style="margin-top:4px;color:var(--text-muted);"><strong>Notícia vinculada:</strong> ${d.matchedHeadline}</div>` : `<div style="margin-top:4px;color:var(--text-muted);"><strong>Notícia vinculada:</strong> Nenhuma manchete específica impactando o ticker hoje (+0 pts).</div>`}
+              </div>
+            </details>
           </div>
-          <div class="metrics-grid">
-            <div>
-              <span class="metric-label">Faixa de Entrada</span>
-              <span class="metric-val">${d.entry}</span>
-            </div>
-            <div>
-              <span class="metric-label">Alvo Mesmo Dia</span>
-              <span class="metric-val val-green">${d.target}</span>
-            </div>
-            <div>
-              <span class="metric-label">Stop Loss</span>
-              <span class="metric-val val-red">${d.stop}</span>
-            </div>
-          </div>
-          <p class="reason-text">⚡ <strong>Gatilho Gráfico + Fluxo:</strong> ${d.reason}</p>
-          <details style="margin-top:10px;background:var(--surface-alt);border:1px solid var(--border);border-radius:10px;padding:8px 10px;font-size:12px;color:var(--text);">
-            <summary style="cursor:pointer;font-weight:700;color:var(--primary-text);list-style:none;">
-              🧮 Por que Score ${d.score}/100? (Critério Gráfico & Notícias)
-            </summary>
-            <div style="margin-top:6px;line-height:1.45;">
-              <div><strong>Fórmula do Score:</strong> ${d.formulaText}</div>
-              <div style="margin-top:4px;"><strong>Critérios Gráficos:</strong> ${d.graphicCriteria}</div>
-              ${d.aiReason ? `<div style="margin-top:4px;"><strong>Contexto IA:</strong> ${d.aiReason}</div>` : ''}
-              ${d.matchedHeadline ? `<div style="margin-top:4px;color:var(--text-muted);"><strong>Notícia vinculada:</strong> ${d.matchedHeadline}</div>` : `<div style="margin-top:4px;color:var(--text-muted);"><strong>Notícia vinculada:</strong> Nenhuma manchete específica impactando o ticker hoje (+0 pts).</div>`}
-            </div>
-          </details>
-        </div>
-      `).join('');
+        `;
+      }).join('');
     }
 
     document.querySelectorAll('.dt-filter-btn').forEach(btn => {
@@ -1608,20 +1662,35 @@
 
     function openNewsAuditModal() {
       const body = document.getElementById('quizBody');
-      document.getElementById('modalHeaderTitle').textContent = '📰 Notícias Filtradas pelo Radar B3';
+      document.getElementById('modalHeaderTitle').textContent = '📰 Notícias Filtradas pelo Radar';
+
+      const cryptoSection = state.cryptoNews && state.cryptoNews.length > 0
+        ? `
+          <div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--border);">
+            <div style="font-size:12px;font-weight:800;margin-bottom:6px;">₿ Manchetes de Cripto (24/7)</div>
+            ${state.cryptoNews.map(n => {
+              const title = typeof n === 'string' ? n : n.title;
+              const url = `https://www.google.com/search?q=${encodeURIComponent(title)}&tbm=nws`;
+              return `<a href="${url}" target="_blank" rel="noopener noreferrer" style="display:block; padding:8px; margin-bottom:6px; border-radius:8px; border:1px solid var(--border); background:var(--surface-alt); color:var(--text); text-decoration:none; font-size:12px; font-weight:600;">₿ ${title} <span style="color:var(--primary);">↗</span></a>`;
+            }).join('')}
+          </div>
+        `
+        : '';
 
       body.innerHTML = `
         <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px;">
           <span style="font-size:11px; color:var(--text-muted);">Motor: <strong>${state.engineLabel}</strong></span>
           <button type="button" class="audit-pill-btn" id="modalRefreshNewsBtn">🔄 Atualizar Agora</button>
         </div>
-        <div style="margin-top:6px;">
+        <div style="font-size:12px;font-weight:800;margin-bottom:6px;">🇧🇷 Mercado B3 & Macro</div>
+        <div style="margin-top:4px;">
           ${state.liveNews.map(n => {
             const title = typeof n === 'string' ? n : n.title;
             const url = `https://www.google.com/search?q=${encodeURIComponent(title)}&tbm=nws`;
             return `<a href="${url}" target="_blank" rel="noopener noreferrer" style="display:block; padding:8px; margin-bottom:6px; border-radius:8px; border:1px solid var(--border); background:var(--surface-alt); color:var(--text); text-decoration:none; font-size:12px; font-weight:600;">📰 ${title} <span style="color:var(--primary);">↗</span></a>`;
           }).join('')}
         </div>
+        ${cryptoSection}
       `;
 
       document.getElementById('modalRefreshNewsBtn').addEventListener('click', async (ev) => {
@@ -1775,6 +1844,7 @@
     applyNewsToTickerAndUI();
     renderStocks();
     renderFunds();
+    renderDayTrade();
     renderProfileHighlight();
     updateClockAndMarkets();
     syncAll();
