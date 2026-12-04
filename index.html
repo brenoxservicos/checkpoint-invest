@@ -851,6 +851,7 @@
         <div class="filter-row">
           <button class="dt-filter-btn filter-btn active" data-dtfilter="ALL">⚡ Todos (B3 + Cripto 24/7)</button>
           <button class="dt-filter-btn filter-btn" data-dtfilter="B3">🇧🇷 Somente Ações B3</button>
+          <button class="dt-filter-btn filter-btn" data-dtfilter="CRYPTO">₿ Apenas Cripto 24/7</button>
         </div>
 
         <div class="alert-box" id="dayTradeHoursAlert"></div>
@@ -1028,7 +1029,7 @@
       timezone: localStorage.getItem('cp_tz') || 'auto',
       darkMode: localStorage.getItem('cp_dark') === '1',
       userProfile: localStorage.getItem('cp_profile') || '',
-      livePrices: { BTC: 96500, ETH: 3420, SOL: 218, USDBRL: 5.75 },
+      livePrices: { BTC: 49415, ETH: 1564, SOL: 63, USDBRL: 5.69 },
       b3Assets: B3_FALLBACK_ASSETS,
       b3Funds: FUNDS_FALLBACK,
       b3DayTrade: [],
@@ -1445,7 +1446,9 @@
       const { b3AcoesOpen, b3FutOpen } = getMarketStatuses();
       const alertEl = document.getElementById('dayTradeHoursAlert');
 
-      if (b3AcoesOpen || b3FutOpen) {
+      if (state.dtFilter === 'CRYPTO') {
+        alertEl.innerHTML = '₿ <strong>Modo Cripto 24/7 Ativo:</strong> Exibindo os setups intradiários de criptomoedas com entrada, alvo e Stop Loss calculados sobre a cotação atual em USD.';
+      } else if (b3AcoesOpen || b3FutOpen) {
         alertEl.innerHTML = '🟢 <strong>Pregão B3 Aberto Agora:</strong> Setups intradiários de ações líquidas da B3 e Cripto 24/7 com entrada, alvo no mesmo dia e Stop Loss calculados ao vivo.';
       } else {
         alertEl.innerHTML = '🌙 <strong>Pregão B3 Fechado Agora:</strong> Operações em <strong>Cripto 24/7</strong> seguem ativas abaixo, junto com o mapa de observação para a próxima abertura da B3 às 10h.';
@@ -1461,7 +1464,8 @@
         entry: `${fmtBRL(item.entryLow)} – ${fmtBRL(item.entryHigh)}`,
         target: `${fmtBRL(item.targetPrice)} (${item.targetPct})`,
         stop: `${fmtBRL(item.stopPrice)} (${item.stopPct})`,
-        reason: `${item.trigger} Relação Risco/Retorno ${item.riskReward}.`
+        reason: `${item.trigger} Relação Risco/Retorno ${item.riskReward}.`,
+        calcFormula: `Preço atual ${fmtBRL(item.price)} • Entrada ${item.direction.includes('COMPRA') ? '-0,3% a +0,2%' : '+0,1% a +0,4%'} • Alvo ${item.targetPct} • Stop ${item.stopPct} • R/R ${item.riskReward} • RSI(14) ${item.rsi14 ?? '--'}`
       }));
 
       const btc = state.livePrices.BTC;
@@ -1479,7 +1483,8 @@
           entry: `${fmtUSD(btc * 0.997)} – ${fmtUSD(btc * 1.002)}`,
           target: `${fmtUSD(btc * 1.021)} (+2,1%)`,
           stop: `${fmtUSD(btc * 0.988)} (-1,2%)`,
-          reason: 'Rompimento de resistência intradiária (15m/1h) com fluxo comprador e volatilidade direcional.'
+          reason: 'Rompimento de resistência intradiária (15m/1h) com fluxo comprador e volatilidade direcional.',
+          calcFormula: `Spot ${fmtUSD(btc)} • Entrada -0,3% a +0,2% • Alvo +2,1% (${fmtUSD(btc * 1.021)}) • Stop -1,2% (${fmtUSD(btc * 0.988)}) • R/R 1 : 1,8`
         },
         {
           ticker: 'SOL / USDT',
@@ -1491,7 +1496,8 @@
           entry: `${fmtUSD(sol * 0.996)} – ${fmtUSD(sol * 1.003)}`,
           target: `${fmtUSD(sol * 1.028)} (+2,8%)`,
           stop: `${fmtUSD(sol * 0.985)} (-1,5%)`,
-          reason: 'Alta velocidade de liquidez e defesa compradora acima da média exponencial de 9 períodos.'
+          reason: 'Alta velocidade de liquidez e defesa compradora acima da média exponencial de 9 períodos.',
+          calcFormula: `Spot ${fmtUSD(sol)} • Entrada -0,4% a +0,3% • Alvo +2,8% (${fmtUSD(sol * 1.028)}) • Stop -1,5% (${fmtUSD(sol * 0.985)}) • R/R 1 : 1,9`
         },
         {
           ticker: 'ETH / USDT',
@@ -1503,13 +1509,16 @@
           entry: `${fmtUSD(eth * 0.997)} – ${fmtUSD(eth * 1.002)}`,
           target: `${fmtUSD(eth * 1.022)} (+2,2%)`,
           stop: `${fmtUSD(eth * 0.988)} (-1,2%)`,
-          reason: 'Acompanha fluxo institucional com relação risco/retorno favorável para saída no mesmo dia.'
+          reason: 'Acompanha fluxo institucional com relação risco/retorno favorável para saída no mesmo dia.',
+          calcFormula: `Spot ${fmtUSD(eth)} • Entrada -0,3% a +0,2% • Alvo +2,2% (${fmtUSD(eth * 1.022)}) • Stop -1,2% (${fmtUSD(eth * 0.988)}) • R/R 1 : 1,8`
         }
       ];
 
       let allCards = b3AcoesOpen ? [...b3Cards, ...cryptoCards] : [...cryptoCards, ...b3Cards];
       if (state.dtFilter === 'B3') {
         allCards = b3Cards;
+      } else if (state.dtFilter === 'CRYPTO') {
+        allCards = cryptoCards;
       }
 
       document.getElementById('dayTradeList').innerHTML = allCards.map((d, idx) => `
@@ -1545,6 +1554,15 @@
             </div>
           </div>
           <p class="reason-text">⚡ <strong>Gatilho Gráfico + Fluxo:</strong> ${d.reason}</p>
+          <details style="margin-top:10px;background:var(--surface-alt);border:1px solid var(--border);border-radius:10px;padding:8px 10px;font-size:12px;color:var(--text);">
+            <summary style="cursor:pointer;font-weight:700;color:var(--primary-text);list-style:none;">
+              🧮 Ver Cálculo do Setup (Score ${d.score}/100)
+            </summary>
+            <div style="margin-top:6px;line-height:1.45;">
+              <div><strong>Parâmetros do Cálculo:</strong> ${d.calcFormula}</div>
+              <div style="margin-top:4px;color:var(--text-muted);"><strong>Direção:</strong> ${d.dir} • <strong>Status:</strong> ${d.openNow ? 'Operável agora' : 'Aguardando abertura do pregão'}</div>
+            </div>
+          </details>
         </div>
       `).join('');
     }
