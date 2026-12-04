@@ -127,7 +127,7 @@ let radarCache = {
   payload: null
 };
 
-async function fetchWithTimeout(url, options = {}, timeoutMs = 4500) {
+async function fetchWithTimeout(url, options = {}, timeoutMs = 5000) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
@@ -183,7 +183,7 @@ async function fetchRssQuery(rawQuery, limit = 10) {
         'User-Agent': 'Mozilla/5.0 CheckPointInvest/1.0',
         'Accept': 'application/rss+xml, application/xml, text/xml'
       }
-    }, 3500);
+    }, 4000);
     if (res.ok) {
       const xml = await res.text();
       const itemBlocks = xml.match(/<item>([\s\S]*?)<\/item>/gi) || [];
@@ -219,7 +219,7 @@ async function fetchSafeUniverse(token) {
     const res = await fetchWithTimeout(
       'https://brapi.dev/api/quote/list?type=stock&sortBy=volume&sortOrder=desc&limit=120',
       { headers },
-      4500
+      5000
     );
     if (!res.ok) return [];
     const data = await res.json();
@@ -255,7 +255,7 @@ async function fetchFiiUniverse(token) {
     const res = await fetchWithTimeout(
       'https://brapi.dev/api/quote/list?type=fund&sortBy=volume&sortOrder=desc&limit=100',
       { headers },
-      4500
+      5000
     );
     if (!res.ok) return [];
     const data = await res.json();
@@ -345,6 +345,7 @@ function evaluateCandidate(stockItem, headlines) {
     liqPts,
     newsPts,
     aiDelta: 0,
+    aiReason: null,
     matchedHeadline: matchedHeadline || null,
     formulaText: `Base ${basePts} | Médias ${smaPts >= 0 ? '+' : ''}${smaPts} | Var. Dia ${changePts >= 0 ? '+' : ''}${changePts} | RSI ${rsiPts >= 0 ? '+' : ''}${rsiPts} | Liquidez +${liqPts} | Notícia ${newsPts >= 0 ? '+' : ''}${newsPts}`
   };
@@ -432,6 +433,7 @@ function evaluateFiiCandidate(fiiItem, fiiHeadlines) {
       liqPts,
       newsPts,
       aiDelta: 0,
+      aiReason: null,
       matchedHeadline: matchedHeadline || null,
       formulaText: `Base ${basePts} | P/VP ${pvpPts >= 0 ? '+' : ''}${pvpPts} | DY +${dyPts} | Estab. ${stabilityPts >= 0 ? '+' : ''}${stabilityPts} | Liquidez +${liqPts} | Notícia ${newsPts >= 0 ? '+' : ''}${newsPts}`
     }
@@ -516,6 +518,19 @@ function buildDayTradeSetups(evaluatedStocks, aiNoteBySymbol = new Map()) {
     .slice(0, 6);
 }
 
+function parseJsonArraySafely(rawText) {
+  const cleaned = String(rawText || '')
+    .replace(/```json|```/gi, '')
+    .trim();
+  try {
+    return JSON.parse(cleaned);
+  } catch (_) {
+    const match = cleaned.match(/\[[\s\S]*\]/);
+    if (!match) return null;
+    return JSON.parse(match[0]);
+  }
+}
+
 async function callGeminiModel(model, prompt, apiKey) {
   const res = await fetchWithTimeout(
     `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`,
@@ -530,22 +545,33 @@ async function callGeminiModel(model, prompt, apiKey) {
         }
       })
     },
-    5000
+    9000
   );
-  if (!res.ok) throw new Error(`${model}_http_${res.status}`);
+  if (!res.ok) {
+    const errBody = await res.text().catch(() => '');
+    throw new Error(`${model}_http_${res.status}:${errBody.slice(0, 120)}`);
+  }
   const data = await res.json();
   const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '[]';
-  const cleaned = rawText.replace(/```json|```/gi, '').trim();
-  return JSON.parse(cleaned);
+  const parsed = parseJsonArraySafely(rawText);
+  if (!Array.isArray(parsed)) throw new Error(`${model}_invalid_json`);
+  return parsed;
 }
 
 async function selectTop10WithGemini(candidates, headlines, apiKey, assetType = 'acoes') {
   const sortedByScore = [...candidates].sort((a, b) => b.finalScore - a.finalScore);
   const topFallback = sortedByScore.slice(0, 10);
 
-  if (!apiKey || sortedByScore.length === 0) {
+  if (sortedByScore.length === 0) {
     return {
-      engine: `Técnico + Notícias B3 (${candidates.length} → Top 10)`,
+      engine: 'Sem candidatos B3',
+      items: []
+    };
+  }
+
+  if (!apiKey) {
+    return {
+      engine: `Técnico + Notícias B3 (Sem GEMINI_API_KEY • ${candidates.length} → Top 10)`,
       items: topFallback
     };
   }
@@ -566,7 +592,9 @@ Candidatos: ${JSON.stringify(shortlisted)}`
 Manchetes: ${headlines.slice(0, 5).join(' | ') || 'Nenhuma'}
 Candidatos: ${JSON.stringify(shortlisted)}`;
 
-  const modelsToTry = ['gemini-3.5-flash-lite', 'gemini-2.5-flash', 'gemini-3.8-flash'];
+  const modelsToTry = ['gemini-2.5-flash', 'gemini-2.5-flash-lite'];
+  let lastErr = '';
+
   for (const model of modelsToTry) {
     try {
       const parsed = await callGeminiModel(model, prompt, apiKey);
@@ -614,11 +642,13 @@ Candidatos: ${JSON.stringify(shortlisted)}`;
         engine: `IA (${model}) • ${candidates.length} → Top 10`,
         items: selected.slice(0, 10)
       };
-    } catch (_) {}
+    } catch (err) {
+      lastErr = err?.message || 'erro_gemini';
+    }
   }
 
   return {
-    engine: `Técnico + Notícias B3 (${candidates.length} → Top 10)`,
+    engine: `Técnico + Notícias B3 (IA indisponível: ${lastErr.slice(0, 45)})`,
     items: topFallback
   };
 }
