@@ -126,6 +126,10 @@ let radarCache = {
   expiresAt: 0,
   payload: null
 };
+let discoveredModelsCache = {
+  expiresAt: 0,
+  models: null
+};
 
 async function fetchWithTimeout(url, options = {}, timeoutMs = 5000) {
   const controller = new AbortController();
@@ -531,6 +535,40 @@ function parseJsonArraySafely(rawText) {
   }
 }
 
+async function getCandidateGeminiModels(apiKey) {
+  const defaults = ['gemini-2.5-flash', 'gemini-2.5-flash-lite'];
+  const now = Date.now();
+  if (discoveredModelsCache.models && now < discoveredModelsCache.expiresAt) {
+    return discoveredModelsCache.models;
+  }
+
+  try {
+    const res = await fetchWithTimeout(
+      `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`,
+      {},
+      4000
+    );
+    if (res.ok) {
+      const data = await res.json();
+      const names = (Array.isArray(data?.models) ? data.models : [])
+        .filter(m => Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes('generateContent'))
+        .map(m => String(m.name || '').replace(/^models\//, ''))
+        .filter(Boolean);
+
+      const ordered = [];
+      for (const pref of [...defaults, ...names.filter(n => n.includes('flash'))]) {
+        if (!ordered.includes(pref)) ordered.push(pref);
+      }
+      if (ordered.length > 0) {
+        discoveredModelsCache = { expiresAt: now + 300_000, models: ordered.slice(0, 4) };
+        return discoveredModelsCache.models;
+      }
+    }
+  } catch (_) {}
+
+  return defaults;
+}
+
 async function callGeminiModel(model, prompt, apiKey) {
   const res = await fetchWithTimeout(
     `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`,
@@ -545,11 +583,10 @@ async function callGeminiModel(model, prompt, apiKey) {
         }
       })
     },
-    9000
+    8000
   );
   if (!res.ok) {
-    const errBody = await res.text().catch(() => '');
-    throw new Error(`${model}_http_${res.status}:${errBody.slice(0, 120)}`);
+    throw new Error(`${model}_http_${res.status}`);
   }
   const data = await res.json();
   const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '[]';
@@ -571,7 +608,7 @@ async function selectTop10WithGemini(candidates, headlines, apiKey, assetType = 
 
   if (!apiKey) {
     return {
-      engine: `Técnico + Notícias B3 (Sem GEMINI_API_KEY • ${candidates.length} → Top 10)`,
+      engine: `Técnico + Notícias B3 (${candidates.length} → Top 10)`,
       items: topFallback
     };
   }
@@ -592,8 +629,7 @@ Candidatos: ${JSON.stringify(shortlisted)}`
 Manchetes: ${headlines.slice(0, 5).join(' | ') || 'Nenhuma'}
 Candidatos: ${JSON.stringify(shortlisted)}`;
 
-  const modelsToTry = ['gemini-2.5-flash', 'gemini-2.5-flash-lite'];
-  let lastErr = '';
+  const modelsToTry = await getCandidateGeminiModels(apiKey);
 
   for (const model of modelsToTry) {
     try {
@@ -642,13 +678,11 @@ Candidatos: ${JSON.stringify(shortlisted)}`;
         engine: `IA (${model}) • ${candidates.length} → Top 10`,
         items: selected.slice(0, 10)
       };
-    } catch (err) {
-      lastErr = err?.message || 'erro_gemini';
-    }
+    } catch (_) {}
   }
 
   return {
-    engine: `Técnico + Notícias B3 (IA indisponível: ${lastErr.slice(0, 45)})`,
+    engine: `Técnico + Notícias B3 (${candidates.length} → Top 10)`,
     items: topFallback
   };
 }
