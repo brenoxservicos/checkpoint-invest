@@ -121,14 +121,10 @@ const NEGATIVE_TERMS = [
   'rombo', 'suspende', 'fraude', 'estagflação', 'inadimplência', 'vacância'
 ];
 
-const CACHE_TTL_MS = 90_000;
+const CACHE_TTL_MS = 300_000;
 let radarCache = {
   expiresAt: 0,
   payload: null
-};
-let discoveredModelsCache = {
-  expiresAt: 0,
-  models: null
 };
 
 async function fetchWithTimeout(url, options = {}, timeoutMs = 4500) {
@@ -535,40 +531,6 @@ function parseJsonArraySafely(rawText) {
   }
 }
 
-async function getCandidateGeminiModels(apiKey) {
-  const defaults = ['gemini-2.5-flash', 'gemini-2.5-flash-lite'];
-  const now = Date.now();
-  if (discoveredModelsCache.models && now < discoveredModelsCache.expiresAt) {
-    return discoveredModelsCache.models;
-  }
-
-  try {
-    const res = await fetchWithTimeout(
-      `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`,
-      {},
-      3000
-    );
-    if (res.ok) {
-      const data = await res.json();
-      const names = (Array.isArray(data?.models) ? data.models : [])
-        .filter(m => Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes('generateContent'))
-        .map(m => String(m.name || '').replace(/^models\//, ''))
-        .filter(Boolean);
-
-      const ordered = [];
-      for (const pref of [...defaults, ...names.filter(n => n.includes('flash'))]) {
-        if (!ordered.includes(pref)) ordered.push(pref);
-      }
-      if (ordered.length > 0) {
-        discoveredModelsCache = { expiresAt: now + 300_000, models: ordered.slice(0, 3) };
-        return discoveredModelsCache.models;
-      }
-    }
-  } catch (_) {}
-
-  return defaults;
-}
-
 async function callGeminiModel(model, prompt, apiKey) {
   const res = await fetchWithTimeout(
     `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`,
@@ -587,7 +549,7 @@ async function callGeminiModel(model, prompt, apiKey) {
   );
   if (!res.ok) {
     const errBody = await res.text().catch(() => '');
-    const shortReason = errBody.slice(0, 120).replace(/\s+/g, ' ');
+    const shortReason = errBody.slice(0, 140).replace(/\s+/g, ' ');
     throw new Error(`${model}_http_${res.status}${shortReason ? `: ${shortReason}` : ''}`);
   }
   const data = await res.json();
@@ -635,7 +597,7 @@ Candidatos: ${JSON.stringify(shortlisted)}`
 Manchetes: ${headlines.slice(0, 5).join(' | ') || 'Nenhuma'}
 Candidatos: ${JSON.stringify(shortlisted)}`;
 
-  const modelsToTry = await getCandidateGeminiModels(apiKey);
+  const modelsToTry = ['gemini-2.5-flash', 'gemini-2.5-flash-lite'];
   let lastError = '';
 
   for (const model of modelsToTry) {
