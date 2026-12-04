@@ -131,7 +131,7 @@ let discoveredModelsCache = {
   models: null
 };
 
-async function fetchWithTimeout(url, options = {}, timeoutMs = 5000) {
+async function fetchWithTimeout(url, options = {}, timeoutMs = 4500) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
@@ -187,7 +187,7 @@ async function fetchRssQuery(rawQuery, limit = 10) {
         'User-Agent': 'Mozilla/5.0 CheckPointInvest/1.0',
         'Accept': 'application/rss+xml, application/xml, text/xml'
       }
-    }, 4000);
+    }, 3500);
     if (res.ok) {
       const xml = await res.text();
       const itemBlocks = xml.match(/<item>([\s\S]*?)<\/item>/gi) || [];
@@ -223,7 +223,7 @@ async function fetchSafeUniverse(token) {
     const res = await fetchWithTimeout(
       'https://brapi.dev/api/quote/list?type=stock&sortBy=volume&sortOrder=desc&limit=120',
       { headers },
-      5000
+      4500
     );
     if (!res.ok) return [];
     const data = await res.json();
@@ -259,7 +259,7 @@ async function fetchFiiUniverse(token) {
     const res = await fetchWithTimeout(
       'https://brapi.dev/api/quote/list?type=fund&sortBy=volume&sortOrder=desc&limit=100',
       { headers },
-      5000
+      4500
     );
     if (!res.ok) return [];
     const data = await res.json();
@@ -546,7 +546,7 @@ async function getCandidateGeminiModels(apiKey) {
     const res = await fetchWithTimeout(
       `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`,
       {},
-      4000
+      3000
     );
     if (res.ok) {
       const data = await res.json();
@@ -560,7 +560,7 @@ async function getCandidateGeminiModels(apiKey) {
         if (!ordered.includes(pref)) ordered.push(pref);
       }
       if (ordered.length > 0) {
-        discoveredModelsCache = { expiresAt: now + 300_000, models: ordered.slice(0, 4) };
+        discoveredModelsCache = { expiresAt: now + 300_000, models: ordered.slice(0, 3) };
         return discoveredModelsCache.models;
       }
     }
@@ -583,10 +583,12 @@ async function callGeminiModel(model, prompt, apiKey) {
         }
       })
     },
-    8000
+    6500
   );
   if (!res.ok) {
-    throw new Error(`${model}_http_${res.status}`);
+    const errBody = await res.text().catch(() => '');
+    const shortReason = errBody.slice(0, 120).replace(/\s+/g, ' ');
+    throw new Error(`${model}_http_${res.status}${shortReason ? `: ${shortReason}` : ''}`);
   }
   const data = await res.json();
   const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '[]';
@@ -602,6 +604,8 @@ async function selectTop10WithGemini(candidates, headlines, apiKey, assetType = 
   if (sortedByScore.length === 0) {
     return {
       engine: 'Sem candidatos B3',
+      aiStatus: 'no_candidates',
+      aiError: null,
       items: []
     };
   }
@@ -609,6 +613,8 @@ async function selectTop10WithGemini(candidates, headlines, apiKey, assetType = 
   if (!apiKey) {
     return {
       engine: `Técnico + Notícias B3 (${candidates.length} → Top 10)`,
+      aiStatus: 'missing_key',
+      aiError: 'GEMINI_API_KEY ausente ou vazia',
       items: topFallback
     };
   }
@@ -630,11 +636,15 @@ Manchetes: ${headlines.slice(0, 5).join(' | ') || 'Nenhuma'}
 Candidatos: ${JSON.stringify(shortlisted)}`;
 
   const modelsToTry = await getCandidateGeminiModels(apiKey);
+  let lastError = '';
 
   for (const model of modelsToTry) {
     try {
       const parsed = await callGeminiModel(model, prompt, apiKey);
-      if (!Array.isArray(parsed) || parsed.length === 0) continue;
+      if (!Array.isArray(parsed) || parsed.length === 0) {
+        lastError = `${model}_empty_list`;
+        continue;
+      }
 
       const bySymbol = new Map(candidates.map(c => [c.symbol, c]));
       const selected = [];
@@ -676,13 +686,19 @@ Candidatos: ${JSON.stringify(shortlisted)}`;
       selected.sort((a, b) => b.finalScore - a.finalScore);
       return {
         engine: `IA (${model}) • ${candidates.length} → Top 10`,
+        aiStatus: 'ok',
+        aiError: null,
         items: selected.slice(0, 10)
       };
-    } catch (_) {}
+    } catch (err) {
+      lastError = err?.message || `${model}_failed`;
+    }
   }
 
   return {
     engine: `Técnico + Notícias B3 (${candidates.length} → Top 10)`,
+    aiStatus: 'fallback',
+    aiError: lastError || 'gemini_fallback',
     items: topFallback
   };
 }
@@ -714,7 +730,6 @@ export default async function handler(req, res) {
     const evaluatedFiis = fiiUniverse.map(item => evaluateFiiCandidate(item, fiiHeadlines));
 
     const ranked = await selectTop10WithGemini(evaluated, headlines, geminiKey, 'acoes');
-    await new Promise(resolve => setTimeout(resolve, 350));
     const rankedFiis = await selectTop10WithGemini(evaluatedFiis, fiiHeadlines, geminiKey, 'fiis');
 
     const aiNoteBySymbol = new Map();
@@ -732,6 +747,8 @@ export default async function handler(req, res) {
         : 'Base Parcial B3',
       engine: ranked.engine,
       fiiEngine: rankedFiis.engine,
+      aiStatus: ranked.aiStatus,
+      aiError: ranked.aiError || rankedFiis.aiError || null,
       fiiCount: evaluatedFiis.length,
       universeCount: evaluated.length,
       updatedAt: new Date().toISOString(),
@@ -757,6 +774,8 @@ export default async function handler(req, res) {
       mode: 'Recuperação Segura B3',
       engine: 'Fallback Técnico Seguro',
       fiiEngine: 'Fallback Técnico Seguro',
+      aiStatus: 'error',
+      aiError: err?.message || 'erro_interno',
       fiiCount: 0,
       universeCount: 0,
       updatedAt: new Date().toISOString(),
