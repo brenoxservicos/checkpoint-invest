@@ -1180,7 +1180,7 @@
       if (fiiSyncStatus) fiiSyncStatus.textContent = '📡 Consultando FIIs na B3...';
 
       try {
-        const res = await fetchWithTimeout('/api/radar', { cache: 'no-store' }, 9500);
+        const res = await fetchWithTimeout('/api/radar', { cache: 'no-store' }, 15000);
         if (!res.ok) throw new Error('radar_http_error');
         const data = await res.json();
 
