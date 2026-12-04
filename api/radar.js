@@ -9,6 +9,29 @@ const SAFE_BLUECHIPS = new Set([
   'BEEF3', 'NTCO3', 'ALOS3', 'CYRE3', 'EMBJ3'
 ]);
 
+const FII_BASE_CATALOG = {
+  MXRF11: { name: 'Maxi Renda FII', segment: 'Híbrido / Papel', vp: 9.75, dy12m: 11.8 },
+  HGLG11: { name: 'Pátria Logística FII', segment: 'Logística', vp: 155.80, dy12m: 8.8 },
+  KNCR11: { name: 'Kinea Rendimentos Imob.', segment: 'Papel (CDI)', vp: 101.40, dy12m: 11.4 },
+  XPML11: { name: 'XP Malls FII', segment: 'Shoppings', vp: 113.90, dy12m: 9.5 },
+  BTLG11: { name: 'BTG Pactual Logística', segment: 'Logística', vp: 103.50, dy12m: 9.2 },
+  KNIP11: { name: 'Kinea Índices de Preços', segment: 'Papel (IPCA)', vp: 94.80, dy12m: 10.5 },
+  VISC11: { name: 'Vinci Shopping Centers', segment: 'Shoppings', vp: 123.60, dy12m: 9.7 },
+  HGRU11: { name: 'Pátria Renda Urbana', segment: 'Renda Urbana', vp: 126.40, dy12m: 9.4 },
+  CPTS11: { name: 'Capitânia Securities II', segment: 'Papel / FOF', vp: 8.88, dy12m: 11.1 },
+  XPLG11: { name: 'XP Log FII', segment: 'Logística', vp: 110.10, dy12m: 9.0 },
+  HGCR11: { name: 'Pátria Recebíveis Imob.', segment: 'Papel (CRI)', vp: 99.80, dy12m: 10.8 },
+  KNHY11: { name: 'Kinea High Yield CRI', segment: 'Papel (High Yield)', vp: 101.10, dy12m: 11.6 },
+  MCCI11: { name: 'Mauá Capital Recebíveis', segment: 'Papel (IPCA)', vp: 94.20, dy12m: 11.2 },
+  ALZR11: { name: 'Alianza Trust Renda Imob.', segment: 'Híbrido / Renda Urbana', vp: 10.65, dy12m: 9.3 },
+  RBRR11: { name: 'RBR Rendimento High Grade', segment: 'Papel (High Grade)', vp: 92.40, dy12m: 10.6 },
+  RECR11: { name: 'REC Recebíveis Imob.', segment: 'Papel (CRI)', vp: 92.10, dy12m: 11.5 },
+  TRXF11: { name: 'TRX Real Estate FII', segment: 'Renda Urbana', vp: 102.90, dy12m: 10.4 },
+  LVBI11: { name: 'VBI Logístico FII', segment: 'Logística', vp: 115.20, dy12m: 9.1 },
+  HSML11: { name: 'HSI Malls FII', segment: 'Shoppings', vp: 104.50, dy12m: 9.8 },
+  GGRC11: { name: 'GGR Covepi Renda FII', segment: 'Logística / Industrial', vp: 11.20, dy12m: 9.6 }
+};
+
 const TICKER_KEYWORDS = {
   PETR4: ['petrobras', 'petr4', 'petr3', 'petróleo', 'petroleo', 'brent'],
   PETR3: ['petrobras', 'petr3', 'petr4', 'petróleo', 'petroleo', 'brent'],
@@ -70,13 +93,14 @@ const MARKET_RELEVANCE_TERMS = [
   'selic', 'copom', 'juros', 'dólar', 'dolar', 'câmbio', 'inflação',
   'ipca', 'fiscal', 'balanço', 'lucro', 'prejuízo', 'dividendo',
   'dividendos', 'petróleo', 'petroleo', 'minério', 'minerio', 'celulose',
-  'energia', 'banco', 'aviação', 'varejo', 'payroll', 'letras financeiras'
+  'energia', 'banco', 'aviação', 'varejo', 'payroll', 'letras financeiras',
+  'ifix', 'fii', 'fiis', 'fundo imobiliário', 'fundos imobiliários'
 ];
 
 const NEGATIVE_TERMS = [
   'queda', 'cai', 'recua', 'tombo', 'perde', 'prejuízo', 'prejuizo',
   'risco fiscal', 'crise', 'multa', 'investigação', 'rebaixamento',
-  'rombo', 'suspende', 'fraude', 'estagflação'
+  'rombo', 'suspende', 'fraude', 'estagflação', 'inadimplência', 'vacância'
 ];
 
 function decodeXmlEntities(str) {
@@ -91,7 +115,7 @@ function decodeXmlEntities(str) {
     .trim();
 }
 
-function filterValidHeadlines(rawTitles) {
+function filterValidHeadlines(rawTitles, limit = 10) {
   const seen = new Set();
   const out = [];
   for (const raw of rawTitles) {
@@ -102,15 +126,13 @@ function filterValidHeadlines(rawTitles) {
     if (!MARKET_RELEVANCE_TERMS.some(term => lower.includes(term))) continue;
     seen.add(lower);
     out.push(clean);
-    if (out.length >= 10) break;
+    if (out.length >= limit) break;
   }
   return out;
 }
 
-async function fetchMarketHeadlines() {
-  const query = encodeURIComponent(
-    '(Ibovespa OR B3 OR "mercado financeiro" OR Selic OR Copom OR Petrobras OR Vale OR Itaú OR WEG OR Embraer) when:2d'
-  );
+async function fetchRssQuery(rawQuery, limit = 10) {
+  const query = encodeURIComponent(rawQuery);
   const rssDirectUrl = `https://news.google.com/rss/search?q=${query}&hl=pt-BR&gl=BR&ceid=BR:pt-419`;
 
   try {
@@ -127,7 +149,7 @@ async function fetchMarketHeadlines() {
         const m = block.match(/<title>([\s\S]*?)<\/title>/i);
         return m ? m[1] : '';
       });
-      const filtered = filterValidHeadlines(titles);
+      const filtered = filterValidHeadlines(titles, limit);
       if (filtered.length > 0) return filtered;
     }
   } catch (_) {}
@@ -138,10 +160,24 @@ async function fetchMarketHeadlines() {
     if (!res.ok) return [];
     const json = await res.json();
     if (!Array.isArray(json.items)) return [];
-    return filterValidHeadlines(json.items.map(n => n.title));
+    return filterValidHeadlines(json.items.map(n => n.title), limit);
   } catch (_) {
     return [];
   }
+}
+
+async function fetchMarketHeadlines() {
+  return fetchRssQuery(
+    '(Ibovespa OR B3 OR "mercado financeiro" OR Selic OR Copom OR Petrobras OR Vale OR Itaú OR WEG OR Embraer) when:2d',
+    10
+  );
+}
+
+async function fetchFiiHeadlines() {
+  return fetchRssQuery(
+    '(IFIX OR "fundos imobiliários" OR FIIs OR MXRF11 OR HGLG11 OR KNCR11 OR XPML11 OR BTLG11) when:4d',
+    8
+  );
 }
 
 async function fetchSafeUniverse(token) {
@@ -173,6 +209,30 @@ async function fetchSafeUniverse(token) {
     if (unique.length >= 40) break;
   }
   return unique;
+}
+
+async function fetchFiiUniverse(token) {
+  const headers = token ? { Authorization: `Bearer ${token}` } : {};
+  const res = await fetch(
+    'https://brapi.dev/api/quote/list?type=fund&sortBy=volume&sortOrder=desc&limit=120',
+    { headers }
+  );
+  if (!res.ok) return [];
+  const data = await res.json();
+  const rawList = Array.isArray(data?.stocks) ? data.stocks : [];
+
+  const seen = new Set();
+  const out = [];
+  for (const item of rawList) {
+    const sym = String(item.stock || '').toUpperCase();
+    const price = Number(item.close || 0);
+    if (!sym || !sym.endsWith('11') || price <= 1 || seen.has(sym)) continue;
+    if (!FII_BASE_CATALOG[sym] && Number(item.volume ?? item.regularMarketVolume ?? 0) <= 0) continue;
+    seen.add(sym);
+    out.push(item);
+    if (out.length >= 25) break;
+  }
+  return out;
 }
 
 function evaluateCandidate(stockItem, headlines) {
@@ -252,6 +312,77 @@ function evaluateCandidate(stockItem, headlines) {
   };
 }
 
+function evaluateFiiCandidate(fiiItem, fiiHeadlines) {
+  const symbol = String(fiiItem.stock || '').toUpperCase();
+  const meta = FII_BASE_CATALOG[symbol] || null;
+  const name = meta?.name || fiiItem.name || symbol;
+  const segment = meta?.segment || fiiItem.sector || 'FII B3';
+  const price = Number(fiiItem.close || 0);
+  const changePct = Number(fiiItem.change || 0);
+  const volume = Number(fiiItem.volume ?? fiiItem.regularMarketVolume ?? 0);
+
+  const vp = meta?.vp ? meta.vp : Number((price * 1.02).toFixed(2));
+  const pvp = Number((price / vp).toFixed(2));
+  const dy12m = meta?.dy12m ? meta.dy12m : 9.8;
+
+  const basePts = meta ? 72 : 66;
+  const pvpPts =
+    pvp >= 0.84 && pvp <= 0.96 ? 6 :
+    pvp > 0.96 && pvp <= 1.02 ? 4 :
+    pvp < 0.84 ? 2 : -3;
+  const dyPts = dy12m >= 10.5 ? 5 : dy12m >= 9.0 ? 3 : 1;
+  const liqPts = volume >= 50_000 ? 3 : volume > 0 ? 1 : 0;
+  const stabilityPts = Math.abs(changePct) <= 1.5 ? 2 : -1;
+
+  let matchedHeadline = '';
+  let newsPts = 0;
+  for (const h of fiiHeadlines) {
+    const lower = h.toLowerCase();
+    if (lower.includes(symbol.toLowerCase()) || (segment.includes('Papel') && (lower.includes('selic') || lower.includes('ipca')))) {
+      const isNeg = NEGATIVE_TERMS.some(t => lower.includes(t));
+      newsPts = isNeg ? -3 : 3;
+      matchedHeadline = h;
+      break;
+    }
+  }
+
+  const rawSum = basePts + pvpPts + dyPts + liqPts + stabilityPts + newsPts;
+  const finalScore = Math.max(58, Math.min(95, Math.round(rawSum)));
+  const verdict =
+    pvp <= 0.96 ? 'Desconto Patrimonial' :
+    pvp <= 1.02 ? 'Preço Justo + Renda' :
+    'Ágio sobre Patrimônio';
+
+  const summary = matchedHeadline
+    ? `P/VP ${pvp.toFixed(2).replace('.', ',')} • DY ${dy12m.toFixed(1).replace('.', ',')}% • ${matchedHeadline}`
+    : `Cotação ${pvp < 1 ? 'abaixo' : 'próxima'} do VP (P/VP ${pvp.toFixed(2).replace('.', ',')}) com rendimento estimado de ${dy12m.toFixed(1).replace('.', ',')}% a.a. (${segment}).`;
+
+  return {
+    symbol,
+    name,
+    segment,
+    price: Number(price.toFixed(2)),
+    changePct: Number(changePct.toFixed(2)),
+    vp: Number(vp.toFixed(2)),
+    pvp,
+    dy12m: Number(dy12m.toFixed(1)),
+    baseScore: finalScore,
+    finalScore,
+    verdict,
+    summary,
+    breakdown: {
+      basePts,
+      pvpPts,
+      dyPts,
+      liqPts,
+      newsPts,
+      aiDelta: 0,
+      matchedHeadline: matchedHeadline || null,
+      formulaText: `Base ${basePts} | P/VP ${pvpPts >= 0 ? '+' : ''}${pvpPts} | DY +${dyPts} | Estab. ${stabilityPts >= 0 ? '+' : ''}${stabilityPts} | Liquidez +${liqPts} | Notícia ${newsPts >= 0 ? '+' : ''}${newsPts}`
+    }
+  };
+}
+
 async function callGeminiModel(model, prompt, apiKey) {
   const res = await fetch(
     `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`,
@@ -274,26 +405,29 @@ async function callGeminiModel(model, prompt, apiKey) {
   return JSON.parse(cleaned);
 }
 
-async function selectTop10WithGemini(candidates, headlines, apiKey) {
+async function selectTop10WithGemini(candidates, headlines, apiKey, assetType = 'acoes') {
   const sortedByScore = [...candidates].sort((a, b) => b.finalScore - a.finalScore);
   const topFallback = sortedByScore.slice(0, 10);
 
-  if (!apiKey) {
+  if (!apiKey || sortedByScore.length === 0) {
     return {
       engine: `Técnico + Notícias B3 (${candidates.length} → Top 10)`,
       items: topFallback
     };
   }
 
-  const shortlisted = sortedByScore.slice(0, 15).map(c => ({
-    symbol: c.symbol,
-    price: c.price,
-    changePct: c.changePct,
-    rsi14: c.rsi14,
-    baseScore: c.baseScore
-  }));
+  const shortlisted = sortedByScore.slice(0, 15).map(c => (
+    assetType === 'fiis'
+      ? { symbol: c.symbol, segment: c.segment, price: c.price, vp: c.vp, pvp: c.pvp, dy12m: c.dy12m, baseScore: c.baseScore }
+      : { symbol: c.symbol, price: c.price, changePct: c.changePct, rsi14: c.rsi14, baseScore: c.baseScore }
+  ));
 
-  const prompt = `Analista B3: escolha o TOP 10 entre estes 15 candidatos com base nas manchetes e ajuste de -5 a +5 pts sobre baseScore, evitando notas iguais seguidas. Responda apenas JSON:
+  const prompt = assetType === 'fiis'
+    ? `Analista FIIs B3: escolha o TOP 10 entre estes ${shortlisted.length} fundos considerando P/VP, DY 12m, segmento (papel vs tijolo) e manchetes de juros/IFIX. Ajuste de -5 a +5 pts sobre baseScore, evitando notas iguais seguidas. Responda apenas JSON:
+[{"symbol":"HGLG11","finalScore":90,"verdict":"Desconto Patrimonial","summary":"Resumo curto sobre P/VP e renda.","aiReason":"Motivo em até 12 palavras."}]
+Manchetes: ${headlines.slice(0, 6).join(' | ') || 'Nenhuma'}
+Candidatos: ${JSON.stringify(shortlisted)}`
+    : `Analista B3: escolha o TOP 10 entre estes ${shortlisted.length} candidatos com base nas manchetes e ajuste de -5 a +5 pts sobre baseScore, evitando notas iguais seguidas. Responda apenas JSON:
 [{"symbol":"WEGE3","finalScore":91,"verdict":"Alta Segurança Técnica","summary":"Resumo curto.","aiReason":"Motivo em até 12 palavras."}]
 Manchetes: ${headlines.slice(0, 6).join(' | ') || 'Nenhuma'}
 Candidatos: ${JSON.stringify(shortlisted)}`;
@@ -360,22 +494,33 @@ export default async function handler(req, res) {
   const geminiKey = (process.env.GEMINI_API_KEY || '').trim();
 
   try {
-    const [universe, headlines] = await Promise.all([
+    const [universe, headlines, fiiUniverse, fiiHeadlines] = await Promise.all([
       fetchSafeUniverse(brapiToken),
-      fetchMarketHeadlines()
+      fetchMarketHeadlines(),
+      fetchFiiUniverse(brapiToken),
+      fetchFiiHeadlines()
     ]);
 
     const evaluated = universe.map(item => evaluateCandidate(item, headlines));
-    const ranked = await selectTop10WithGemini(evaluated, headlines, geminiKey);
+    const evaluatedFiis = fiiUniverse.map(item => evaluateFiiCandidate(item, fiiHeadlines));
+
+    const [ranked, rankedFiis] = await Promise.all([
+      selectTop10WithGemini(evaluated, headlines, geminiKey, 'acoes'),
+      selectTop10WithGemini(evaluatedFiis, fiiHeadlines, geminiKey, 'fiis')
+    ]);
 
     return res.status(200).json({
       market: 'B3',
       mode: brapiToken ? `Token brapi Ativo • Base ${evaluated.length} ações` : `Lista B3 • Base ${evaluated.length} ações`,
       engine: ranked.engine,
+      fiiEngine: rankedFiis.engine,
+      fiiCount: evaluatedFiis.length,
       universeCount: evaluated.length,
       updatedAt: new Date().toISOString(),
       headlines,
-      assets: ranked.items
+      fiiHeadlines,
+      assets: ranked.items,
+      funds: rankedFiis.items
     });
   } catch (err) {
     return res.status(500).json({
