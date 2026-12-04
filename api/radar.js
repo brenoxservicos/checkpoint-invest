@@ -121,6 +121,16 @@ const NEGATIVE_TERMS = [
   'rombo', 'suspende', 'fraude', 'estagflação', 'inadimplência', 'vacância'
 ];
 
+const CACHE_TTL_MS = 90_000;
+let radarCache = {
+  expiresAt: 0,
+  payload: null
+};
+
+function sleep(ms) {
+  return new Promise(resolve => setTimeout(resolve, ms));
+}
+
 function decodeXmlEntities(str) {
   return String(str || '')
     .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
@@ -410,7 +420,7 @@ function evaluateFiiCandidate(fiiItem, fiiHeadlines) {
   };
 }
 
-function buildDayTradeSetups(evaluatedStocks) {
+function buildDayTradeSetups(evaluatedStocks, aiNoteBySymbol = new Map()) {
   const liquidPool = evaluatedStocks.filter(s => DAYTRADE_UNIVERSE.has(s.symbol) || s.volume >= 5_000_000);
   const pool = liquidPool.length >= 6 ? liquidPool : evaluatedStocks;
 
@@ -432,6 +442,13 @@ function buildDayTradeSetups(evaluatedStocks) {
       const rsiEdge = isLong ? (s.rsi14 >= 50 && s.rsi14 <= 67 ? 8 : 2) : (s.rsi14 <= 46 ? 7 : 2);
       const dtScore = Math.max(62, Math.min(94, Math.round(64 + momentumPts + rsiEdge)));
 
+      const baseTrigger = isLong
+        ? `Fluxo comprador intradiário (${s.changePct >= 0 ? '+' : ''}${s.changePct.toFixed(2).replace('.', ',')}%) com RSI(14) em ${s.rsi14} e suporte na MM20 (R$ ${s.sma20.toFixed(2).replace('.', ',')}).`
+        : `Pressão vendedora no pregão (${s.changePct.toFixed(2).replace('.', ',')}%) abaixo da média curta (R$ ${s.sma20.toFixed(2).replace('.', ',')}) com alvo rápido no suporte intradiário.`;
+
+      const aiNote = aiNoteBySymbol.get(s.symbol);
+      const trigger = aiNote ? `${baseTrigger} IA: ${aiNote}` : baseTrigger;
+
       return {
         symbol: s.symbol,
         name: `${s.name} • B3`,
@@ -448,9 +465,7 @@ function buildDayTradeSetups(evaluatedStocks) {
         stopPct: isLong ? `-${stopPct.toFixed(1).replace('.', ',')}%` : `+${stopPct.toFixed(1).replace('.', ',')}%`,
         riskReward: `1 : ${(targetPct / stopPct).toFixed(1).replace('.', ',')}`,
         finalScore: dtScore,
-        trigger: isLong
-          ? `Fluxo comprador intradiário (${s.changePct >= 0 ? '+' : ''}${s.changePct.toFixed(2).replace('.', ',')}%) com RSI(14) em ${s.rsi14} e suporte na MM20 (R$ ${s.sma20.toFixed(2).replace('.', ',')}).`
-          : `Pressão vendedora no pregão (${s.changePct.toFixed(2).replace('.', ',')}%) abaixo da média curta (R$ ${s.sma20.toFixed(2).replace('.', ',')}) com alvo rápido no suporte intradiário.`
+        trigger
       };
     })
     .sort((a, b) => b.finalScore - a.finalScore)
@@ -490,7 +505,7 @@ async function selectTop10WithGemini(candidates, headlines, apiKey, assetType = 
     };
   }
 
-  const shortlisted = sortedByScore.slice(0, 15).map(c => (
+  const shortlisted = sortedByScore.slice(0, 14).map(c => (
     assetType === 'fiis'
       ? { symbol: c.symbol, segment: c.segment, price: c.price, vp: c.vp, pvp: c.pvp, dy12m: c.dy12m, baseScore: c.baseScore }
       : { symbol: c.symbol, price: c.price, changePct: c.changePct, rsi14: c.rsi14, baseScore: c.baseScore }
@@ -564,6 +579,16 @@ Candidatos: ${JSON.stringify(shortlisted)}`;
 }
 
 export default async function handler(req, res) {
+  const now = Date.now();
+  const bypassCache = req?.query?.nocache === '1';
+
+  if (!bypassCache && radarCache.payload && now < radarCache.expiresAt) {
+    return res.status(200).json({
+      ...radarCache.payload,
+      cached: true
+    });
+  }
+
   const brapiToken = (process.env.BRAPI_TOKEN || '').trim();
   const geminiKey = (process.env.GEMINI_API_KEY || '').trim();
 
@@ -577,14 +602,22 @@ export default async function handler(req, res) {
 
     const evaluated = universe.map(item => evaluateCandidate(item, headlines));
     const evaluatedFiis = fiiUniverse.map(item => evaluateFiiCandidate(item, fiiHeadlines));
-    const dayTradeSetups = buildDayTradeSetups(evaluated);
 
-    const [ranked, rankedFiis] = await Promise.all([
-      selectTop10WithGemini(evaluated, headlines, geminiKey, 'acoes'),
-      selectTop10WithGemini(evaluatedFiis, fiiHeadlines, geminiKey, 'fiis')
-    ]);
+    const ranked = await selectTop10WithGemini(evaluated, headlines, geminiKey, 'acoes');
+    if (geminiKey) {
+      await sleep(650);
+    }
+    const rankedFiis = await selectTop10WithGemini(evaluatedFiis, fiiHeadlines, geminiKey, 'fiis');
 
-    return res.status(200).json({
+    const aiNoteBySymbol = new Map();
+    for (const item of ranked.items) {
+      if (item?.breakdown?.aiReason) {
+        aiNoteBySymbol.set(item.symbol, item.breakdown.aiReason);
+      }
+    }
+    const dayTradeSetups = buildDayTradeSetups(evaluated, aiNoteBySymbol);
+
+    const payload = {
       market: 'B3',
       mode: brapiToken ? `Token brapi Ativo • Base ${evaluated.length} ações` : `Lista B3 • Base ${evaluated.length} ações`,
       engine: ranked.engine,
@@ -597,6 +630,16 @@ export default async function handler(req, res) {
       assets: ranked.items,
       funds: rankedFiis.items,
       dayTrade: dayTradeSetups
+    };
+
+    radarCache = {
+      expiresAt: Date.now() + CACHE_TTL_MS,
+      payload
+    };
+
+    return res.status(200).json({
+      ...payload,
+      cached: false
     });
   } catch (err) {
     return res.status(500).json({
