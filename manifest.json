@@ -1,7 +1,7 @@
 {
   "name": "CheckPoint Invest",
   "short_name": "CheckPoint",
-  "description": "Radar de ações B3 e EUA, Top 10 fundos, Day Trade e cotações em tempo real.",
+  "description": "Radar de ações B3, Top 10 fundos, Day Trade e cotações em tempo real.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
