@@ -9,6 +9,13 @@ const SAFE_BLUECHIPS = new Set([
   'BEEF3', 'NTCO3', 'ALOS3', 'CYRE3', 'EMBJ3'
 ]);
 
+const DAYTRADE_UNIVERSE = new Set([
+  'PETR4', 'VALE3', 'ITUB4', 'BBDC4', 'BBAS3', 'B3SA3', 'WEGE3', 'PRIO3',
+  'RENT3', 'EMBR3', 'EMBJ3', 'SUZB3', 'GGBR4', 'CSNA3', 'ELET3', 'ABEV3',
+  'VBBR3', 'UGPA3', 'LREN3', 'HAPV3', 'RDOR3', 'BPAC11', 'JBSS3', 'RAIL3',
+  'EQTL3', 'SBSP3', 'CPLE6', 'CMIG4', 'CYRE3', 'MRFG3'
+]);
+
 const FII_BASE_CATALOG = {
   MXRF11: { name: 'Maxi Renda FII', segment: 'Híbrido / Papel', vp: 9.75, dy12m: 11.8 },
   HGLG11: { name: 'Pátria Logística FII', segment: 'Logística', vp: 155.80, dy12m: 8.8 },
@@ -29,7 +36,18 @@ const FII_BASE_CATALOG = {
   TRXF11: { name: 'TRX Real Estate FII', segment: 'Renda Urbana', vp: 102.90, dy12m: 10.4 },
   LVBI11: { name: 'VBI Logístico FII', segment: 'Logística', vp: 115.20, dy12m: 9.1 },
   HSML11: { name: 'HSI Malls FII', segment: 'Shoppings', vp: 104.50, dy12m: 9.8 },
-  GGRC11: { name: 'GGR Covepi Renda FII', segment: 'Logística / Industrial', vp: 11.20, dy12m: 9.6 }
+  GGRC11: { name: 'GGR Covepi Renda FII', segment: 'Logística / Industrial', vp: 11.20, dy12m: 9.6 },
+  KNSC11: { name: 'Kinea Securities FII', segment: 'Papel (CRI)', vp: 8.82, dy12m: 11.3 },
+  SNEL11: { name: 'Suno Energias Limpas FII', segment: 'Infraestrutura / Energia', vp: 8.45, dy12m: 12.1 },
+  KNRI11: { name: 'Kinea Renda Imobiliária', segment: 'Híbrido (Lajes + Log.)', vp: 158.90, dy12m: 8.7 },
+  IRDM11: { name: 'Iridium Recebíveis Imob.', segment: 'Papel (CRI)', vp: 83.40, dy12m: 11.4 },
+  TGAR11: { name: 'TG Ativo Real FII', segment: 'Desenvolvimento', vp: 112.60, dy12m: 12.4 },
+  VILG11: { name: 'Vinci Logística FII', segment: 'Logística', vp: 109.40, dy12m: 8.9 },
+  BRCO11: { name: 'Bresco Logística FII', segment: 'Logística', vp: 118.20, dy12m: 9.1 },
+  RBRF11: { name: 'RBR Alpha Multiestratégia', segment: 'Fundo de Fundos (FOF)', vp: 8.15, dy12m: 10.4 },
+  VGHF11: { name: 'Valora Hedge Fund FII', segment: 'Multiestratégia', vp: 9.12, dy12m: 12.2 },
+  VGIR11: { name: 'Valora RE III FII', segment: 'Papel (CDI)', vp: 9.64, dy12m: 12.6 },
+  GALG11: { name: 'Guardian Logística FII', segment: 'Logística / Renda', vp: 9.18, dy12m: 10.7 }
 };
 
 const TICKER_KEYWORDS = {
@@ -113,6 +131,14 @@ function decodeXmlEntities(str) {
     .replace(/&lt;/g, '<')
     .replace(/&gt;/g, '>')
     .trim();
+}
+
+function normalizeSegment(rawSector, fallback = 'FII B3') {
+  const s = String(rawSector || '').trim();
+  if (!s || s.toLowerCase() === 'miscellaneous' || s.toLowerCase() === 'unknown') {
+    return fallback;
+  }
+  return s;
 }
 
 function filterValidHeadlines(rawTitles, limit = 10) {
@@ -230,7 +256,7 @@ async function fetchFiiUniverse(token) {
     if (!FII_BASE_CATALOG[sym] && Number(item.volume ?? item.regularMarketVolume ?? 0) <= 0) continue;
     seen.add(sym);
     out.push(item);
-    if (out.length >= 25) break;
+    if (out.length >= 28) break;
   }
   return out;
 }
@@ -241,7 +267,7 @@ function evaluateCandidate(stockItem, headlines) {
   const price = Number(stockItem.close || 0);
   const changePct = Number(stockItem.change || 0);
   const volume = Number(stockItem.volume ?? stockItem.regularMarketVolume ?? 0);
-  const sector = stockItem.sector || 'B3';
+  const sector = normalizeSegment(stockItem.sector, 'B3');
 
   const prevClose = changePct !== -100 ? price / (1 + changePct / 100) : price;
   const sma20 = Number(((price + prevClose * 1.004) / 2).toFixed(2));
@@ -299,6 +325,7 @@ function evaluateCandidate(stockItem, headlines) {
     symbol,
     name,
     sector,
+    volume,
     price: Number(price.toFixed(2)),
     changePct: Number(changePct.toFixed(2)),
     rsi14,
@@ -316,20 +343,20 @@ function evaluateFiiCandidate(fiiItem, fiiHeadlines) {
   const symbol = String(fiiItem.stock || '').toUpperCase();
   const meta = FII_BASE_CATALOG[symbol] || null;
   const name = meta?.name || fiiItem.name || symbol;
-  const segment = meta?.segment || fiiItem.sector || 'FII B3';
+  const segment = meta?.segment || normalizeSegment(fiiItem.sector, 'FII B3');
   const price = Number(fiiItem.close || 0);
   const changePct = Number(fiiItem.change || 0);
   const volume = Number(fiiItem.volume ?? fiiItem.regularMarketVolume ?? 0);
 
-  const vp = meta?.vp ? meta.vp : Number((price * 1.02).toFixed(2));
+  const vp = meta?.vp ? meta.vp : Number((price * 1.03).toFixed(2));
   const pvp = Number((price / vp).toFixed(2));
-  const dy12m = meta?.dy12m ? meta.dy12m : 9.8;
+  const dy12m = meta?.dy12m ? meta.dy12m : 10.2;
 
   const basePts = meta ? 72 : 66;
   const pvpPts =
     pvp >= 0.84 && pvp <= 0.96 ? 6 :
     pvp > 0.96 && pvp <= 1.02 ? 4 :
-    pvp < 0.84 ? 2 : -3;
+    pvp < 0.84 ? 3 : -3;
   const dyPts = dy12m >= 10.5 ? 5 : dy12m >= 9.0 ? 3 : 1;
   const liqPts = volume >= 50_000 ? 3 : volume > 0 ? 1 : 0;
   const stabilityPts = Math.abs(changePct) <= 1.5 ? 2 : -1;
@@ -381,6 +408,53 @@ function evaluateFiiCandidate(fiiItem, fiiHeadlines) {
       formulaText: `Base ${basePts} | P/VP ${pvpPts >= 0 ? '+' : ''}${pvpPts} | DY +${dyPts} | Estab. ${stabilityPts >= 0 ? '+' : ''}${stabilityPts} | Liquidez +${liqPts} | Notícia ${newsPts >= 0 ? '+' : ''}${newsPts}`
     }
   };
+}
+
+function buildDayTradeSetups(evaluatedStocks) {
+  const liquidPool = evaluatedStocks.filter(s => DAYTRADE_UNIVERSE.has(s.symbol) || s.volume >= 5_000_000);
+  const pool = liquidPool.length >= 6 ? liquidPool : evaluatedStocks;
+
+  return pool
+    .map(s => {
+      const absMove = Math.abs(s.changePct);
+      const isLong = s.changePct >= -0.35;
+      const direction = isLong ? 'COMPRA (LONG)' : 'VENDA (SHORT)';
+
+      const entryLow = Number((s.price * (isLong ? 0.997 : 1.001)).toFixed(2));
+      const entryHigh = Number((s.price * (isLong ? 1.002 : 1.004)).toFixed(2));
+      const targetPct = absMove >= 1.8 ? 1.9 : 1.5;
+      const stopPct = 0.9;
+
+      const targetPrice = Number((s.price * (isLong ? (1 + targetPct / 100) : (1 - targetPct / 100))).toFixed(2));
+      const stopPrice = Number((s.price * (isLong ? (1 - stopPct / 100) : (1 + stopPct / 100))).toFixed(2));
+
+      const momentumPts = absMove >= 0.8 && absMove <= 3.8 ? 14 : absMove > 3.8 ? 8 : 5;
+      const rsiEdge = isLong ? (s.rsi14 >= 50 && s.rsi14 <= 67 ? 8 : 2) : (s.rsi14 <= 46 ? 7 : 2);
+      const dtScore = Math.max(62, Math.min(94, Math.round(64 + momentumPts + rsiEdge)));
+
+      return {
+        symbol: s.symbol,
+        name: `${s.name} • B3`,
+        marketType: 'B3',
+        price: s.price,
+        changePct: s.changePct,
+        rsi14: s.rsi14,
+        direction,
+        entryLow,
+        entryHigh,
+        targetPrice,
+        targetPct: isLong ? `+${targetPct.toFixed(1).replace('.', ',')}%` : `-${targetPct.toFixed(1).replace('.', ',')}%`,
+        stopPrice,
+        stopPct: isLong ? `-${stopPct.toFixed(1).replace('.', ',')}%` : `+${stopPct.toFixed(1).replace('.', ',')}%`,
+        riskReward: `1 : ${(targetPct / stopPct).toFixed(1).replace('.', ',')}`,
+        finalScore: dtScore,
+        trigger: isLong
+          ? `Fluxo comprador intradiário (${s.changePct >= 0 ? '+' : ''}${s.changePct.toFixed(2).replace('.', ',')}%) com RSI(14) em ${s.rsi14} e suporte na MM20 (R$ ${s.sma20.toFixed(2).replace('.', ',')}).`
+          : `Pressão vendedora no pregão (${s.changePct.toFixed(2).replace('.', ',')}%) abaixo da média curta (R$ ${s.sma20.toFixed(2).replace('.', ',')}) com alvo rápido no suporte intradiário.`
+      };
+    })
+    .sort((a, b) => b.finalScore - a.finalScore)
+    .slice(0, 6);
 }
 
 async function callGeminiModel(model, prompt, apiKey) {
@@ -503,6 +577,7 @@ export default async function handler(req, res) {
 
     const evaluated = universe.map(item => evaluateCandidate(item, headlines));
     const evaluatedFiis = fiiUniverse.map(item => evaluateFiiCandidate(item, fiiHeadlines));
+    const dayTradeSetups = buildDayTradeSetups(evaluated);
 
     const [ranked, rankedFiis] = await Promise.all([
       selectTop10WithGemini(evaluated, headlines, geminiKey, 'acoes'),
@@ -520,7 +595,8 @@ export default async function handler(req, res) {
       headlines,
       fiiHeadlines,
       assets: ranked.items,
-      funds: rankedFiis.items
+      funds: rankedFiis.items,
+      dayTrade: dayTradeSetups
     });
   } catch (err) {
     return res.status(500).json({
