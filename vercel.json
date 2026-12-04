@@ -1,0 +1,13 @@
+{
+  "rewrites": [
+    { "source": "/api/radar", "destination": "/api/radar.js" }
+  ],
+  "headers": [
+    {
+      "source": "/api/radar",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, s-maxage=900, stale-while-revalidate=1800" }
+      ]
+    }
+  ]
+}
