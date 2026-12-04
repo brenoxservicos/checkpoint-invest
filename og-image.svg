@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0b1120"/>
+      <stop offset="100%" stop-color="#111827"/>
+    </linearGradient>
+    <linearGradient id="accentGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#059669"/>
+      <stop offset="100%" stop-color="#10b981"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1200" height="630" fill="url(#bgGrad)"/>
+  <rect x="44" y="44" width="1112" height="542" rx="28" fill="#111827" stroke="#1e293b" stroke-width="2"/>
+
+  <!-- Ícone verde com gráfico de alta -->
+  <rect x="96" y="110" width="112" height="112" rx="26" fill="url(#accentGrad)"/>
+  <path d="M122 184 L144 162 L160 175 L184 146" fill="none" stroke="#ffffff" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M167 146 H184 V163" fill="none" stroke="#ffffff" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Selo AO VIVO -->
+  <rect x="234" y="122" width="174" height="34" rx="10" fill="rgba(16, 185, 129, 0.16)" stroke="#10b981" stroke-width="1.5"/>
+  <circle cx="256" cy="139" r="6" fill="#10b981"/>
+  <text x="272" y="145" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="16" font-weight="800" fill="#6ee7b7" letter-spacing="1">AO VIVO • B3</text>
+
+  <!-- Título principal -->
+  <text x="234" y="206" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="52" font-weight="800" fill="#f8fafc" letter-spacing="-1">CheckPoint Invest</text>
+
+  <!-- Subtítulo -->
+  <text x="96" y="294" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="30" font-weight="600" fill="#cbd5e1">Radar de Mercado em Tempo Real com Triagem IA</text>
+
+  <!-- Pílulas de destaque -->
+  <rect x="96" y="346" width="280" height="58" rx="14" fill="#1e293b" stroke="#334155" stroke-width="1.5"/>
+  <text x="236" y="382" text-anchor="middle" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="22" font-weight="700" fill="#f8fafc">📈 Top 10 Ações B3</text>
+
+  <rect x="396" y="346" width="280" height="58" rx="14" fill="#1e293b" stroke="#334155" stroke-width="1.5"/>
+  <text x="536" y="382" text-anchor="middle" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="22" font-weight="700" fill="#f8fafc">🏢 Top 10 Fundos</text>
+
+  <rect x="696" y="346" width="290" height="58" rx="14" fill="#1e293b" stroke="#334155" stroke-width="1.5"/>
+  <text x="841" y="382" text-anchor="middle" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="22" font-weight="700" fill="#f8fafc">⚡ Radar Day Trade</text>
+
+  <!-- Rodapé -->
+  <line x1="96" y1="464" x2="1104" y2="464" stroke="#1e293b" stroke-width="2"/>
+  <text x="96" y="520" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="22" font-weight="700" fill="#10b981">invest.centralcp.com.br</text>
+  <text x="1104" y="520" text-anchor="end" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="20" font-weight="500" fill="#94a3b8">Cotações • P/VP • RSI • Notícias</text>
+</svg>
