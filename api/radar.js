@@ -526,11 +526,11 @@ async function callGeminiModel(model, prompt, apiKey) {
         contents: [{ parts: [{ text: prompt }] }],
         generationConfig: {
           responseMimeType: 'application/json',
-          temperature: 0.35
+          temperature: 0.45
         }
       })
     },
-    4500
+    5000
   );
   if (!res.ok) throw new Error(`${model}_http_${res.status}`);
   const data = await res.json();
@@ -553,20 +553,20 @@ async function selectTop10WithGemini(candidates, headlines, apiKey, assetType = 
   const shortlisted = sortedByScore.slice(0, 12).map(c => (
     assetType === 'fiis'
       ? { symbol: c.symbol, segment: c.segment, price: c.price, vp: c.vp, pvp: c.pvp, dy12m: c.dy12m, baseScore: c.baseScore }
-      : { symbol: c.symbol, price: c.price, changePct: c.changePct, rsi14: c.rsi14, baseScore: c.baseScore }
+      : { symbol: c.symbol, sector: c.sector, price: c.price, changePct: c.changePct, rsi14: c.rsi14, baseScore: c.baseScore }
   ));
 
   const prompt = assetType === 'fiis'
-    ? `Analista FIIs B3: escolha o TOP 10 entre estes ${shortlisted.length} fundos considerando P/VP, DY 12m, segmento e manchetes. Ajuste de -5 a +5 pts sobre baseScore. Responda apenas JSON:
+    ? `Analista FIIs B3: escolha o TOP 10 entre estes ${shortlisted.length} fundos considerando P/VP, DY 12m, segmento e manchetes. Ajuste de -4 a +4 pts sobre baseScore. Responda apenas JSON:
 [{"symbol":"HGLG11","finalScore":90,"verdict":"Desconto Patrimonial","summary":"Resumo curto.","aiReason":"Motivo em até 12 palavras."}]
 Manchetes: ${headlines.slice(0, 5).join(' | ') || 'Nenhuma'}
 Candidatos: ${JSON.stringify(shortlisted)}`
-    : `Analista B3: escolha o TOP 10 entre estes ${shortlisted.length} candidatos com base nas manchetes e ajuste de -5 a +5 pts sobre baseScore. Responda apenas JSON:
+    : `Analista B3: escolha o TOP 10 entre estes ${shortlisted.length} candidatos considerando manchetes macro/setoriais, RSI, variação do dia e setor. Aplique ajuste de -4 a +4 pts (evite deixar tudo em 0) sobre baseScore e explique em aiReason. Responda apenas JSON:
 [{"symbol":"WEGE3","finalScore":91,"verdict":"Alta Segurança Técnica","summary":"Resumo curto.","aiReason":"Motivo em até 12 palavras."}]
 Manchetes: ${headlines.slice(0, 5).join(' | ') || 'Nenhuma'}
 Candidatos: ${JSON.stringify(shortlisted)}`;
 
-  const modelsToTry = ['gemini-2.5-flash', 'gemini-3.5-flash-lite', 'gemini-3.8-flash'];
+  const modelsToTry = ['gemini-3.5-flash-lite', 'gemini-2.5-flash', 'gemini-3.8-flash'];
   for (const model of modelsToTry) {
     try {
       const parsed = await callGeminiModel(model, prompt, apiKey);
@@ -649,10 +649,9 @@ export default async function handler(req, res) {
     const evaluated = universe.map(item => evaluateCandidate(item, headlines));
     const evaluatedFiis = fiiUniverse.map(item => evaluateFiiCandidate(item, fiiHeadlines));
 
-    const [ranked, rankedFiis] = await Promise.all([
-      selectTop10WithGemini(evaluated, headlines, geminiKey, 'acoes'),
-      selectTop10WithGemini(evaluatedFiis, fiiHeadlines, geminiKey, 'fiis')
-    ]);
+    const ranked = await selectTop10WithGemini(evaluated, headlines, geminiKey, 'acoes');
+    await new Promise(resolve => setTimeout(resolve, 350));
+    const rankedFiis = await selectTop10WithGemini(evaluatedFiis, fiiHeadlines, geminiKey, 'fiis');
 
     const aiNoteBySymbol = new Map();
     for (const item of ranked.items) {
