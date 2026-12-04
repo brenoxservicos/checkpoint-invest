@@ -156,10 +156,10 @@ async function fetchSafeUniverse(token) {
   const filtered = stocks.filter(s => {
     const sym = String(s.stock || '').toUpperCase();
     const price = Number(s.close || 0);
-    const vol = Number(s.volume || 0);
+    const vol = Number(s.volume ?? s.regularMarketVolume ?? 0);
     if (!sym || sym.endsWith('F')) return false;
-    if (price < 5 || vol <= 0) return false;
-    return SAFE_BLUECHIPS.has(sym) || Number(s.market_cap || 0) >= 10_000_000_000;
+    if (price < 5) return false;
+    return SAFE_BLUECHIPS.has(sym) || vol > 0 || Number(s.market_cap || 0) >= 10_000_000_000;
   });
 
   const unique = [];
@@ -179,7 +179,7 @@ function evaluateCandidate(stockItem, headlines) {
   const name = stockItem.name || symbol;
   const price = Number(stockItem.close || 0);
   const changePct = Number(stockItem.change || 0);
-  const volume = Number(stockItem.volume || 0);
+  const volume = Number(stockItem.volume ?? stockItem.regularMarketVolume ?? 0);
   const sector = stockItem.sector || 'B3';
 
   const prevClose = changePct !== -100 ? price / (1 + changePct / 100) : price;
@@ -195,7 +195,7 @@ function evaluateCandidate(stockItem, headlines) {
     changePct < -2.5 ? -5 :
     changePct < 0 ? -2 : 0;
   const rsiPts = rsi14 >= 42 && rsi14 <= 66 ? 4 : 0;
-  const liqPts = volume >= 12_000_000 ? 3 : 0;
+  const liqPts = volume >= 5_000_000 ? 3 : volume > 0 ? 1 : 0;
 
   const keywords = TICKER_KEYWORDS[symbol] || [symbol.toLowerCase()];
   let matchedHeadline = '';
@@ -303,7 +303,7 @@ Selecione o TOP 10 mais equilibrado e indicado do dia combinando consistência t
 Regras:
 - Penalize ativos com notícias negativas reais para a empresa ou setor.
 - Retorne exatamente 10 símbolos distintos da lista enviada, ordenados do maior para o menor score.
-- No campo "aiReason", explique em até 16 palavras o ajuste feito sobre o baseScore (ex: "+4 pts pelo catalisador da emissão de R$ 1,9 bi e médias alinhadas").
+- No campo "aiReason", explique em até 16 palavras o ajuste feito sobre o baseScore.
 
 MANCHETES FILTRADAS:
 ${headlines.map((h, i) => `${i + 1}. ${h}`).join('\n') || 'Sem manchetes específicas relevantes.'}
