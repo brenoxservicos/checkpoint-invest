@@ -50,6 +50,18 @@ const FII_BASE_CATALOG = {
   GALG11: { name: 'Guardian Logística FII', segment: 'Logística / Renda', vp: 9.18, dy12m: 10.7 }
 };
 
+const CRYPTO_CATALOG = [
+  { id: 'bitcoin', pair: 'BTC / USDT', code: 'BTC', name: 'Bitcoin (Mercado Cripto 24/7)', fallbackPrice: 49415, fallbackChange: 0 },
+  { id: 'solana', pair: 'SOL / USDT', code: 'SOL', name: 'Solana (Mercado Cripto 24/7)', fallbackPrice: 63, fallbackChange: 0 },
+  { id: 'ethereum', pair: 'ETH / USDT', code: 'ETH', name: 'Ethereum (Mercado Cripto 24/7)', fallbackPrice: 1564, fallbackChange: 0 }
+];
+
+const CRYPTO_KEYWORDS = {
+  BTC: ['bitcoin', 'btc'],
+  SOL: ['solana', 'sol'],
+  ETH: ['ethereum', 'eth']
+};
+
 const TICKER_KEYWORDS = {
   PETR4: ['petrobras', 'petr4', 'petr3', 'petróleo', 'petroleo', 'brent'],
   PETR3: ['petrobras', 'petr3', 'petr4', 'petróleo', 'petroleo', 'brent'],
@@ -115,10 +127,16 @@ const MARKET_RELEVANCE_TERMS = [
   'ifix', 'fii', 'fiis', 'fundo imobiliário', 'fundos imobiliários'
 ];
 
+const CRYPTO_RELEVANCE_TERMS = [
+  'bitcoin', 'btc', 'ethereum', 'eth', 'solana', 'sol', 'cripto',
+  'criptomoeda', 'criptomoedas', 'blockchain', 'etf', 'altcoin', 'usdt'
+];
+
 const NEGATIVE_TERMS = [
   'queda', 'cai', 'recua', 'tombo', 'perde', 'prejuízo', 'prejuizo',
   'risco fiscal', 'crise', 'multa', 'investigação', 'rebaixamento',
-  'rombo', 'suspende', 'fraude', 'estagflação', 'inadimplência', 'vacância'
+  'rombo', 'suspende', 'fraude', 'estagflação', 'inadimplência', 'vacância',
+  'derrete', 'liquidações', 'liquidacoes', 'correção', 'correcao', 'baixa'
 ];
 
 const CACHE_TTL_MS = 600_000;
@@ -157,7 +175,7 @@ function normalizeSegment(rawSector, fallback = 'FII B3') {
   return s;
 }
 
-function filterValidHeadlines(rawTitles, limit = 10) {
+function filterValidHeadlines(rawTitles, limit = 10, relevanceList = MARKET_RELEVANCE_TERMS) {
   const seen = new Set();
   const out = [];
   for (const raw of rawTitles) {
@@ -165,7 +183,7 @@ function filterValidHeadlines(rawTitles, limit = 10) {
     const lower = clean.toLowerCase();
     if (clean.length < 15 || seen.has(lower)) continue;
     if (BLOCKED_NEWS.some(bad => lower.includes(bad))) continue;
-    if (!MARKET_RELEVANCE_TERMS.some(term => lower.includes(term))) continue;
+    if (!relevanceList.some(term => lower.includes(term))) continue;
     seen.add(lower);
     out.push(clean);
     if (out.length >= limit) break;
@@ -173,7 +191,7 @@ function filterValidHeadlines(rawTitles, limit = 10) {
   return out;
 }
 
-async function fetchRssQuery(rawQuery, limit = 10) {
+async function fetchRssQuery(rawQuery, limit = 10, relevanceList = MARKET_RELEVANCE_TERMS) {
   const query = encodeURIComponent(rawQuery);
   const rssDirectUrl = `https://news.google.com/rss/search?q=${query}&hl=pt-BR&gl=BR&ceid=BR:pt-419`;
 
@@ -191,7 +209,7 @@ async function fetchRssQuery(rawQuery, limit = 10) {
         const m = block.match(/<title>([\s\S]*?)<\/title>/i);
         return m ? m[1] : '';
       });
-      const filtered = filterValidHeadlines(titles, limit);
+      const filtered = filterValidHeadlines(titles, limit, relevanceList);
       if (filtered.length > 0) return filtered;
     }
   } catch (_) {}
@@ -202,15 +220,165 @@ async function fetchRssQuery(rawQuery, limit = 10) {
 async function fetchMarketHeadlines() {
   return fetchRssQuery(
     '(Ibovespa OR B3 OR "mercado financeiro" OR Selic OR Copom OR Petrobras OR Vale OR Itaú OR WEG OR Embraer) when:2d',
-    10
+    10,
+    MARKET_RELEVANCE_TERMS
   );
 }
 
 async function fetchFiiHeadlines() {
   return fetchRssQuery(
     '(IFIX OR "fundos imobiliários" OR FIIs OR MXRF11 OR HGLG11 OR KNCR11 OR XPML11 OR BTLG11) when:4d',
-    8
+    8,
+    MARKET_RELEVANCE_TERMS
   );
+}
+
+async function fetchCryptoHeadlines() {
+  return fetchRssQuery(
+    '(Bitcoin OR BTC OR Ethereum OR ETH OR Solana OR SOL OR criptomoedas) when:2d',
+    8,
+    CRYPTO_RELEVANCE_TERMS
+  );
+}
+
+async function fetchCryptoMarketData() {
+  const baseMap = new Map(
+    CRYPTO_CATALOG.map(c => [c.code, { ...c, price: c.fallbackPrice, changePct24h: c.fallbackChange }])
+  );
+
+  try {
+    const ids = CRYPTO_CATALOG.map(c => c.id).join(',');
+    const res = await fetchWithTimeout(
+      `https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&ids=${ids}&price_change_percentage=24h`,
+      {},
+      3800
+    );
+    if (res.ok) {
+      const list = await res.json();
+      if (Array.isArray(list)) {
+        for (const row of list) {
+          const meta = CRYPTO_CATALOG.find(c => c.id === row.id);
+          if (!meta) continue;
+          const price = Number(row.current_price || meta.fallbackPrice);
+          const changePct24h = Number(
+            row.price_change_percentage_24h_in_currency ?? row.price_change_percentage_24h ?? 0
+          );
+          baseMap.set(meta.code, {
+            ...meta,
+            price,
+            changePct24h: Number.isFinite(changePct24h) ? Number(changePct24h.toFixed(2)) : 0
+          });
+        }
+        return Array.from(baseMap.values());
+      }
+    }
+  } catch (_) {}
+
+  try {
+    const ids = CRYPTO_CATALOG.map(c => c.id).join(',');
+    const res = await fetchWithTimeout(
+      `https://api.coingecko.com/api/v3/simple/price?ids=${ids}&vs_currencies=usd&include_24hr_change=true`,
+      {},
+      3200
+    );
+    if (res.ok) {
+      const data = await res.json();
+      for (const meta of CRYPTO_CATALOG) {
+        const entry = data?.[meta.id];
+        if (entry?.usd) {
+          const chg = Number(entry.usd_24h_change ?? 0);
+          baseMap.set(meta.code, {
+            ...meta,
+            price: Number(entry.usd),
+            changePct24h: Number.isFinite(chg) ? Number(chg.toFixed(2)) : 0
+          });
+        }
+      }
+    }
+  } catch (_) {}
+
+  return Array.from(baseMap.values());
+}
+
+function buildCryptoDayTradeSetups(cryptoMarkets, cryptoHeadlines, aiNoteBySymbol = new Map()) {
+  return cryptoMarkets.map(c => {
+    const changePct = Number(c.changePct24h || 0);
+    const absMove = Math.abs(changePct);
+    const isShort = changePct < -0.5;
+    const direction = isShort ? 'VENDA (SHORT)' : 'COMPRA (LONG)';
+
+    const entryLow = Number((c.price * (isShort ? 0.999 : 0.997)).toFixed(c.price < 1000 ? 2 : 0));
+    const entryHigh = Number((c.price * (isShort ? 1.003 : 1.002)).toFixed(c.price < 1000 ? 2 : 0));
+
+    const targetMag = absMove >= 2.2 ? 2.4 : 1.9;
+    const stopMag = isShort ? 1.1 : 1.2;
+
+    const targetPrice = Number(
+      (c.price * (isShort ? (1 - targetMag / 100) : (1 + targetMag / 100))).toFixed(c.price < 1000 ? 2 : 0)
+    );
+    const stopPrice = Number(
+      (c.price * (isShort ? (1 + stopMag / 100) : (1 - stopMag / 100))).toFixed(c.price < 1000 ? 2 : 0)
+    );
+
+    const keywords = CRYPTO_KEYWORDS[c.code] || [c.code.toLowerCase()];
+    let matchedHeadline = '';
+    let newsPts = 0;
+    for (const h of cryptoHeadlines) {
+      const lower = h.toLowerCase();
+      if (keywords.some(kw => lower.includes(kw))) {
+        const isNeg = NEGATIVE_TERMS.some(t => lower.includes(t));
+        const alignedWithDir = isShort ? isNeg : !isNeg;
+        newsPts = alignedWithDir ? 4 : -4;
+        matchedHeadline = h;
+        break;
+      }
+    }
+
+    const basePts = 66;
+    const flowPts = absMove >= 1.0 ? 10 : 7;
+    const trendPts = isShort
+      ? (changePct <= -1.5 ? 8 : 6)
+      : (changePct >= 0 ? 8 : 5);
+    const rrPts = 4;
+    const score = Math.max(65, Math.min(94, Math.round(basePts + flowPts + trendPts + rrPts + newsPts)));
+
+    const changeFmt = `${changePct >= 0 ? '+' : ''}${changePct.toFixed(2).replace('.', ',')}%`;
+    const triggerBase = isShort
+      ? `Pressão vendedora nas últimas 24h (${changeFmt}) favorece venda a descoberto em repiques curtos com alvo na queda intradiária.`
+      : `Fluxo comprador e estrutura de giro em 24h (${changeFmt}) favorecem compra intradiária com controle de risco.`;
+
+    const aiNote = aiNoteBySymbol.get(c.code);
+    const trigger = aiNote ? `${triggerBase} IA: ${aiNote}` : triggerBase;
+
+    const graphicCriteria = isShort
+      ? `Queda acumulada de ${changeFmt} em 24h valida leitura vendedora (+${trendPts} pts), volatilidade intradiária ativa (+${flowPts} pts) e proteção de stop acima da entrada (+${rrPts} pts).`
+      : `Comportamento em 24h (${changeFmt}) sustenta leitura de compra (+${trendPts} pts), liquidez global ativa (+${flowPts} pts) e relação risco/retorno favorável (+${rrPts} pts).`;
+
+    return {
+      symbol: c.pair,
+      code: c.code,
+      name: `${c.name} (${changeFmt} 24h)`,
+      marketType: 'CRYPTO',
+      price: c.price,
+      changePct,
+      direction,
+      entryLow,
+      entryHigh,
+      targetPrice,
+      targetPct: isShort ? `-${targetMag.toFixed(1).replace('.', ',')}%` : `+${targetMag.toFixed(1).replace('.', ',')}%`,
+      stopPrice,
+      stopPct: isShort ? `+${stopMag.toFixed(1).replace('.', ',')}%` : `-${stopMag.toFixed(1).replace('.', ',')}%`,
+      riskReward: `1 : ${(targetMag / stopMag).toFixed(1).replace('.', ',')}`,
+      finalScore: score,
+      trigger,
+      breakdown: {
+        formulaText: `Base ${basePts} | Fluxo 24h +${flowPts} | Direção ${isShort ? 'Short' : 'Long'} +${trendPts} | Risco/Retorno +${rrPts} | Notícia ${newsPts >= 0 ? '+' : ''}${newsPts}`,
+        graphicCriteria,
+        aiReason: aiNote || null,
+        matchedHeadline: matchedHeadline || null
+      }
+    };
+  });
 }
 
 async function fetchSafeUniverse(token) {
@@ -327,465 +495,4 @@ function evaluateCandidate(stockItem, headlines) {
   }
 
   const rawSum = basePts + smaPts + changePts + rsiPts + liqPts + newsPts;
-  const finalScore = Math.max(55, Math.min(96, Math.round(rawSum)));
-  const verdict =
-    finalScore >= 86 ? 'Alta Segurança Técnica' :
-    finalScore >= 79 ? 'Tendência Monitorada' :
-    'Atenção no Curto Prazo';
-
-  const summary = matchedHeadline
-    ? `RSI(14) ${rsi14} • ${matchedHeadline}`
-    : `RSI(14) ${rsi14} • Preço ${price >= sma20 ? 'acima' : 'abaixo'} da média de 20 períodos (${sector}).`;
-
-  const breakdown = {
-    basePts,
-    smaPts,
-    changePts,
-    rsiPts,
-    liqPts,
-    newsPts,
-    aiDelta: 0,
-    aiReason: null,
-    matchedHeadline: matchedHeadline || null,
-    formulaText: `Base ${basePts} | Médias ${smaPts >= 0 ? '+' : ''}${smaPts} | Var. Dia ${changePts >= 0 ? '+' : ''}${changePts} | RSI ${rsiPts >= 0 ? '+' : ''}${rsiPts} | Liquidez +${liqPts} | Notícia ${newsPts >= 0 ? '+' : ''}${newsPts}`
-  };
-
-  return {
-    symbol,
-    name,
-    sector,
-    volume,
-    price: Number(price.toFixed(2)),
-    changePct: Number(changePct.toFixed(2)),
-    rsi14,
-    sma20,
-    sma50,
-    baseScore: finalScore,
-    finalScore,
-    verdict,
-    summary,
-    breakdown
-  };
-}
-
-function evaluateFiiCandidate(fiiItem, fiiHeadlines) {
-  const symbol = String(fiiItem.stock || '').toUpperCase();
-  const meta = FII_BASE_CATALOG[symbol] || null;
-  const name = meta?.name || fiiItem.name || symbol;
-  const segment = meta?.segment || normalizeSegment(fiiItem.sector, 'FII B3');
-  const price = Number(fiiItem.close || 0);
-  const changePct = Number(fiiItem.change || 0);
-  const volume = Number(fiiItem.volume ?? fiiItem.regularMarketVolume ?? 0);
-
-  const vp = meta?.vp ? meta.vp : Number((price * 1.03).toFixed(2));
-  const pvp = vp > 0 ? Number((price / vp).toFixed(2)) : 1.0;
-  const dy12m = meta?.dy12m ? meta.dy12m : 10.2;
-
-  const basePts = meta ? 72 : 66;
-  const pvpPts =
-    pvp >= 0.84 && pvp <= 0.96 ? 6 :
-    pvp > 0.96 && pvp <= 1.02 ? 4 :
-    pvp < 0.84 ? 3 : -3;
-  const dyPts = dy12m >= 10.5 ? 5 : dy12m >= 9.0 ? 3 : 1;
-  const liqPts = volume >= 50_000 ? 3 : volume > 0 ? 1 : 0;
-  const stabilityPts = Math.abs(changePct) <= 1.5 ? 2 : -1;
-
-  let matchedHeadline = '';
-  let newsPts = 0;
-  for (const h of fiiHeadlines) {
-    const lower = h.toLowerCase();
-    if (lower.includes(symbol.toLowerCase()) || (segment.includes('Papel') && (lower.includes('selic') || lower.includes('ipca')))) {
-      const isNeg = NEGATIVE_TERMS.some(t => lower.includes(t));
-      newsPts = isNeg ? -3 : 3;
-      matchedHeadline = h;
-      break;
-    }
-  }
-
-  const rawSum = basePts + pvpPts + dyPts + liqPts + stabilityPts + newsPts;
-  const finalScore = Math.max(58, Math.min(95, Math.round(rawSum)));
-  const verdict =
-    pvp <= 0.96 ? 'Desconto Patrimonial' :
-    pvp <= 1.02 ? 'Preço Justo + Renda' :
-    'Ágio sobre Patrimônio';
-
-  const summary = matchedHeadline
-    ? `P/VP ${pvp.toFixed(2).replace('.', ',')} • DY ${dy12m.toFixed(1).replace('.', ',')}% • ${matchedHeadline}`
-    : `Cotação ${pvp < 1 ? 'abaixo' : 'próxima'} do VP (P/VP ${pvp.toFixed(2).replace('.', ',')}) com rendimento estimado de ${dy12m.toFixed(1).replace('.', ',')}% a.a. (${segment}).`;
-
-  return {
-    symbol,
-    name,
-    segment,
-    price: Number(price.toFixed(2)),
-    changePct: Number(changePct.toFixed(2)),
-    vp: Number(vp.toFixed(2)),
-    pvp,
-    dy12m: Number(dy12m.toFixed(1)),
-    baseScore: finalScore,
-    finalScore,
-    verdict,
-    summary,
-    breakdown: {
-      basePts,
-      pvpPts,
-      dyPts,
-      liqPts,
-      newsPts,
-      aiDelta: 0,
-      aiReason: null,
-      matchedHeadline: matchedHeadline || null,
-      formulaText: `Base ${basePts} | P/VP ${pvpPts >= 0 ? '+' : ''}${pvpPts} | DY +${dyPts} | Estab. ${stabilityPts >= 0 ? '+' : ''}${stabilityPts} | Liquidez +${liqPts} | Notícia ${newsPts >= 0 ? '+' : ''}${newsPts}`
-    }
-  };
-}
-
-function buildDayTradeSetups(evaluatedStocks, aiNoteBySymbol = new Map()) {
-  const liquidPool = evaluatedStocks.filter(s => DAYTRADE_UNIVERSE.has(s.symbol) || s.volume >= 5_000_000);
-  const pool = liquidPool.length >= 6 ? liquidPool : evaluatedStocks;
-
-  return pool
-    .map(s => {
-      const absMove = Math.abs(s.changePct);
-      const isLong = s.changePct >= -0.35;
-      const direction = isLong ? 'COMPRA (LONG)' : 'VENDA (SHORT)';
-
-      const entryLow = Number((s.price * (isLong ? 0.997 : 1.001)).toFixed(2));
-      const entryHigh = Number((s.price * (isLong ? 1.002 : 1.004)).toFixed(2));
-      const targetPct = absMove >= 1.8 ? 1.9 : 1.5;
-      const stopPct = 0.9;
-
-      const targetPrice = Number((s.price * (isLong ? (1 + targetPct / 100) : (1 - targetPct / 100))).toFixed(2));
-      const stopPrice = Number((s.price * (isLong ? (1 - stopPct / 100) : (1 + stopPct / 100))).toFixed(2));
-
-      const basePts = 64;
-      const momentumPts = absMove >= 0.8 && absMove <= 3.8 ? 14 : absMove > 3.8 ? 8 : 5;
-      const rsiEdge = isLong
-        ? (s.rsi14 >= 50 && s.rsi14 <= 67 ? 8 : 2)
-        : (s.rsi14 <= 46 ? 7 : 2);
-      const maAlignPts = (isLong && s.price >= s.sma20) || (!isLong && s.price < s.sma20) ? 2 : -1;
-      const newsBonus = s.breakdown?.newsPts ? (s.breakdown.newsPts > 0 ? 3 : -3) : 0;
-
-      const dtScore = Math.max(62, Math.min(95, Math.round(basePts + momentumPts + rsiEdge + maAlignPts + newsBonus)));
-
-      const momentumReason = absMove >= 0.8 && absMove <= 3.8
-        ? `Amplitude intradiária ideal (${absMove.toFixed(2).replace('.', ',')}%) para giro no mesmo dia (+${momentumPts} pts)`
-        : absMove > 3.8
-          ? `Volatilidade esticada (${absMove.toFixed(2).replace('.', ',')}%) exige parcial rápida (+${momentumPts} pts)`
-          : `Oscilação curta (${absMove.toFixed(2).replace('.', ',')}%) exige confirmação de rompimento (+${momentumPts} pts)`;
-
-      const rsiReason = isLong
-        ? `RSI(14) em ${s.rsi14} ${rsiEdge >= 8 ? 'dentro da zona de força compradora (50–67)' : 'fora da faixa ideal de aceleração'} (+${rsiEdge} pts)`
-        : `RSI(14) em ${s.rsi14} ${rsiEdge >= 7 ? 'confirma pressão vendedora sem sobrevenda extrema' : 'sem aceleração vendedora clara'} (+${rsiEdge} pts)`;
-
-      const maReason = maAlignPts > 0
-        ? `Cotação sustentada ${isLong ? 'acima' : 'abaixo'} da MM20 em R$ ${s.sma20.toFixed(2).replace('.', ',')} (+${maAlignPts} pts)`
-        : `Cotação ainda testando o cruzamento da MM20 em R$ ${s.sma20.toFixed(2).replace('.', ',')} (${maAlignPts} pt)`;
-
-      const baseTrigger = isLong
-        ? `Fluxo comprador intradiário (${s.changePct >= 0 ? '+' : ''}${s.changePct.toFixed(2).replace('.', ',')}%) com RSI(14) em ${s.rsi14} e suporte na MM20 (R$ ${s.sma20.toFixed(2).replace('.', ',')}).`
-        : `Pressão vendedora no pregão (${s.changePct.toFixed(2).replace('.', ',')}%) abaixo da média curta (R$ ${s.sma20.toFixed(2).replace('.', ',')}) com alvo rápido no suporte intradiário.`;
-
-      const aiNote = aiNoteBySymbol.get(s.symbol);
-      const trigger = aiNote ? `${baseTrigger} IA: ${aiNote}` : baseTrigger;
-
-      return {
-        symbol: s.symbol,
-        name: `${s.name} • B3`,
-        marketType: 'B3',
-        price: s.price,
-        changePct: s.changePct,
-        rsi14: s.rsi14,
-        direction,
-        entryLow,
-        entryHigh,
-        targetPrice,
-        targetPct: isLong ? `+${targetPct.toFixed(1).replace('.', ',')}%` : `-${targetPct.toFixed(1).replace('.', ',')}%`,
-        stopPrice,
-        stopPct: isLong ? `-${stopPct.toFixed(1).replace('.', ',')}%` : `+${stopPct.toFixed(1).replace('.', ',')}%`,
-        riskReward: `1 : ${(targetPct / stopPct).toFixed(1).replace('.', ',')}`,
-        finalScore: dtScore,
-        trigger,
-        breakdown: {
-          formulaText: `Base ${basePts} | Fluxo/Amplitude +${momentumPts} | RSI(14) +${rsiEdge} | MM20 ${maAlignPts >= 0 ? '+' : ''}${maAlignPts} | Notícia ${newsBonus >= 0 ? '+' : ''}${newsBonus}`,
-          graphicCriteria: `${momentumReason}. ${rsiReason}. ${maReason}.`,
-          aiReason: aiNote || null,
-          matchedHeadline: s.breakdown?.matchedHeadline || null
-        }
-      };
-    })
-    .sort((a, b) => b.finalScore - a.finalScore)
-    .slice(0, 6);
-}
-
-function parseJsonArraySafely(rawText) {
-  const cleaned = String(rawText || '')
-    .replace(/```json|```/gi, '')
-    .trim();
-  try {
-    return JSON.parse(cleaned);
-  } catch (_) {
-    const match = cleaned.match(/\[[\s\S]*\]/);
-    if (!match) return null;
-    return JSON.parse(match[0]);
-  }
-}
-
-async function resolveAvailableModels(apiKey) {
-  const preferred = [
-    'gemini-3-flash-preview',
-    'gemini-3.1-flash-lite-preview',
-    'gemini-2.5-flash',
-    'gemini-2.5-pro'
-  ];
-  try {
-    const res = await fetchWithTimeout(
-      `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`,
-      {},
-      3500
-    );
-    if (!res.ok) return preferred;
-    const data = await res.json();
-    const models = Array.isArray(data?.models) ? data.models : [];
-    const usable = models
-      .filter(m => Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes('generateContent'))
-      .map(m => String(m.name || '').replace(/^models\//, ''))
-      .filter(name => name.includes('gemini') && !name.includes('tts') && !name.includes('image') && !name.includes('embedding'));
-
-    if (usable.length === 0) return preferred;
-
-    const prioritized = preferred.filter(p => usable.includes(p));
-    const extras = usable.filter(u => !prioritized.includes(u) && (u.includes('flash') || u.includes('pro')));
-    const combined = [...prioritized, ...extras];
-    return combined.length > 0 ? combined.slice(0, 4) : preferred;
-  } catch (_) {
-    return preferred;
-  }
-}
-
-async function callGeminiModel(model, prompt, apiKey) {
-  const res = await fetchWithTimeout(
-    `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`,
-    {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contents: [{ parts: [{ text: prompt }] }],
-        generationConfig: {
-          responseMimeType: 'application/json',
-          temperature: 0.45
-        }
-      })
-    },
-    6500
-  );
-  if (!res.ok) {
-    const errBody = await res.text().catch(() => '');
-    const shortReason = errBody.slice(0, 140).replace(/\s+/g, ' ');
-    throw new Error(`${model}_http_${res.status}${shortReason ? `: ${shortReason}` : ''}`);
-  }
-  const data = await res.json();
-  const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '[]';
-  const parsed = parseJsonArraySafely(rawText);
-  if (!Array.isArray(parsed)) throw new Error(`${model}_invalid_json`);
-  return parsed;
-}
-
-async function selectTop10WithGemini(candidates, headlines, apiKey, assetType = 'acoes', modelsToTry = []) {
-  const sortedByScore = [...candidates].sort((a, b) => b.finalScore - a.finalScore);
-  const topFallback = sortedByScore.slice(0, 10);
-
-  if (sortedByScore.length === 0) {
-    return {
-      engine: 'Sem candidatos B3',
-      aiStatus: 'no_candidates',
-      aiError: null,
-      items: []
-    };
-  }
-
-  if (!apiKey) {
-    return {
-      engine: `Técnico + Notícias B3 (${candidates.length} → Top 10)`,
-      aiStatus: 'missing_key',
-      aiError: 'GEMINI_API_KEY ausente ou vazia',
-      items: topFallback
-    };
-  }
-
-  const shortlisted = sortedByScore.slice(0, 12).map(c => (
-    assetType === 'fiis'
-      ? { symbol: c.symbol, segment: c.segment, price: c.price, vp: c.vp, pvp: c.pvp, dy12m: c.dy12m, baseScore: c.baseScore }
-      : { symbol: c.symbol, sector: c.sector, price: c.price, changePct: c.changePct, rsi14: c.rsi14, baseScore: c.baseScore }
-  ));
-
-  const prompt = assetType === 'fiis'
-    ? `Analista FIIs B3: escolha o TOP 10 entre estes ${shortlisted.length} fundos considerando P/VP, DY 12m, segmento e manchetes. Ajuste de -4 a +4 pts sobre baseScore. Responda apenas JSON:
-[{"symbol":"HGLG11","finalScore":90,"verdict":"Desconto Patrimonial","summary":"Resumo curto.","aiReason":"Motivo em até 12 palavras."}]
-Manchetes: ${headlines.slice(0, 5).join(' | ') || 'Nenhuma'}
-Candidatos: ${JSON.stringify(shortlisted)}`
-    : `Analista B3: escolha o TOP 10 entre estes ${shortlisted.length} candidatos considerando manchetes macro/setoriais, RSI, variação do dia e setor. Aplique ajuste de -4 a +4 pts (evite deixar tudo em 0) sobre baseScore e explique em aiReason. Responda apenas JSON:
-[{"symbol":"WEGE3","finalScore":91,"verdict":"Alta Segurança Técnica","summary":"Resumo curto.","aiReason":"Motivo em até 12 palavras."}]
-Manchetes: ${headlines.slice(0, 5).join(' | ') || 'Nenhuma'}
-Candidatos: ${JSON.stringify(shortlisted)}`;
-
-  const list = modelsToTry.length > 0 ? modelsToTry : ['gemini-3-flash-preview', 'gemini-3.1-flash-lite-preview', 'gemini-2.5-flash'];
-  let lastError = '';
-
-  for (const model of list) {
-    try {
-      const parsed = await callGeminiModel(model, prompt, apiKey);
-      if (!Array.isArray(parsed) || parsed.length === 0) {
-        lastError = `${model}_empty_list`;
-        continue;
-      }
-
-      const bySymbol = new Map(candidates.map(c => [c.symbol, c]));
-      const selected = [];
-      const used = new Set();
-
-      for (const row of parsed) {
-        const sym = String(row?.symbol || '').toUpperCase();
-        const base = bySymbol.get(sym);
-        if (!base || used.has(sym)) continue;
-        used.add(sym);
-        const aiFinal = typeof row.finalScore === 'number'
-          ? Math.max(55, Math.min(96, Math.round(row.finalScore)))
-          : base.finalScore;
-        const aiDelta = aiFinal - base.baseScore;
-        selected.push({
-          ...base,
-          finalScore: aiFinal,
-          verdict: row.verdict || base.verdict,
-          summary: row.summary || base.summary,
-          breakdown: {
-            ...base.breakdown,
-            aiDelta,
-            aiReason: row.aiReason || `Ajuste IA: ${aiDelta >= 0 ? '+' : ''}${aiDelta} pts sobre base técnica (${base.baseScore}).`
-          }
-        });
-        if (selected.length >= 10) break;
-      }
-
-      if (selected.length < 10) {
-        for (const fallbackItem of topFallback) {
-          if (!used.has(fallbackItem.symbol)) {
-            used.add(fallbackItem.symbol);
-            selected.push(fallbackItem);
-            if (selected.length >= 10) break;
-          }
-        }
-      }
-
-      selected.sort((a, b) => b.finalScore - a.finalScore);
-      return {
-        engine: `IA (${model}) • ${candidates.length} → Top 10`,
-        aiStatus: 'ok',
-        aiError: null,
-        items: selected.slice(0, 10)
-      };
-    } catch (err) {
-      lastError = err?.message || `${model}_failed`;
-    }
-  }
-
-  return {
-    engine: `Técnico + Notícias B3 (${candidates.length} → Top 10)`,
-    aiStatus: 'fallback',
-    aiError: lastError || 'gemini_fallback',
-    items: topFallback
-  };
-}
-
-export default async function handler(req, res) {
-  try {
-    const now = Date.now();
-    const bypassCache = req?.query?.nocache === '1';
-
-    if (!bypassCache) {
-      res.setHeader('Cache-Control', 'public, s-maxage=600, stale-while-revalidate=300');
-    } else {
-      res.setHeader('Cache-Control', 'no-store');
-    }
-
-    if (!bypassCache && radarCache.payload && now < radarCache.expiresAt) {
-      return res.status(200).json({
-        ...radarCache.payload,
-        cached: true
-      });
-    }
-
-    const brapiToken = (process.env.BRAPI_TOKEN || '').trim();
-    const geminiKey = (process.env.GEMINI_API_KEY || '').trim();
-
-    const [universe, headlines, rawFiiUniverse, fiiHeadlines, availableModels] = await Promise.all([
-      fetchSafeUniverse(brapiToken),
-      fetchMarketHeadlines(),
-      fetchFiiUniverse(brapiToken),
-      fetchFiiHeadlines(),
-      geminiKey ? resolveAvailableModels(geminiKey) : Promise.resolve([])
-    ]);
-
-    const fiiUniverse = rawFiiUniverse.length > 0 ? rawFiiUniverse : buildFallbackFiiUniverse();
-    const evaluated = universe.map(item => evaluateCandidate(item, headlines));
-    const evaluatedFiis = fiiUniverse.map(item => evaluateFiiCandidate(item, fiiHeadlines));
-
-    const ranked = await selectTop10WithGemini(evaluated, headlines, geminiKey, 'acoes', availableModels);
-    const rankedFiis = await selectTop10WithGemini(evaluatedFiis, fiiHeadlines, geminiKey, 'fiis', availableModels);
-
-    const aiNoteBySymbol = new Map();
-    for (const item of ranked.items) {
-      if (item?.breakdown?.aiReason) {
-        aiNoteBySymbol.set(item.symbol, item.breakdown.aiReason);
-      }
-    }
-    const dayTradeSetups = evaluated.length > 0 ? buildDayTradeSetups(evaluated, aiNoteBySymbol) : [];
-
-    const payload = {
-      market: 'B3',
-      mode: evaluated.length > 0
-        ? (brapiToken ? `Token brapi Ativo • Base ${evaluated.length} ações` : `Lista B3 • Base ${evaluated.length} ações`)
-        : 'Base Parcial B3',
-      engine: ranked.engine,
-      fiiEngine: rankedFiis.engine,
-      aiStatus: ranked.aiStatus,
-      aiError: ranked.aiError || rankedFiis.aiError || null,
-      fiiCount: evaluatedFiis.length,
-      universeCount: evaluated.length,
-      updatedAt: new Date().toISOString(),
-      headlines,
-      fiiHeadlines,
-      assets: ranked.items,
-      funds: rankedFiis.items,
-      dayTrade: dayTradeSetups
-    };
-
-    radarCache = {
-      expiresAt: Date.now() + CACHE_TTL_MS,
-      payload
-    };
-
-    return res.status(200).json({
-      ...payload,
-      cached: false
-    });
-  } catch (err) {
-    return res.status(200).json({
-      market: 'B3',
-      mode: 'Recuperação Segura B3',
-      engine: 'Fallback Técnico Seguro',
-      fiiEngine: 'Fallback Técnico Seguro',
-      aiStatus: 'error',
-      aiError: err?.message || 'erro_interno',
-      fiiCount: 0,
-      universeCount: 0,
-      updatedAt: new Date().toISOString(),
-      headlines: [],
-      fiiHeadlines: [],
-      assets: [],
-      funds: [],
-      dayTrade: [],
-      recoveredFromError: err?.message || 'erro_interno'
-    });
-  }
-}
+  const fin
