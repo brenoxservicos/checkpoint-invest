@@ -840,12 +840,17 @@
       <div class="card">
         <div class="section-header">
           <h2 class="section-title">⚡ Radar Day Trade em Tempo Real</h2>
-          <p class="section-sub">Ativos com maior propensão direcional para entrar e sair no mesmo dia, com alvo e Stop Loss calculados sobre a cotação ao vivo.</p>
+          <p class="section-sub">Ações líquidas da B3 (no pregão) e pares Cripto 24/7 com faixa de entrada, alvo no mesmo dia e Stop Loss calculados ao vivo.</p>
         </div>
 
         <div class="api-bar">
           <span id="apiSourceLabel">📡 Conectando cotações ao vivo...</span>
           <strong id="usdBrlLabel">USD/BRL: --</strong>
+        </div>
+
+        <div class="filter-row">
+          <button class="dt-filter-btn filter-btn active" data-dtfilter="ALL">⚡ Todos (B3 + Cripto 24/7)</button>
+          <button class="dt-filter-btn filter-btn" data-dtfilter="B3">🇧🇷 Somente Ações B3</button>
         </div>
 
         <div class="alert-box" id="dayTradeHoursAlert"></div>
@@ -903,7 +908,7 @@
 
         <div class="asset-card" style="margin-top:14px;">
           <div class="ticker-name">📊 Como funciona o Score B3 no /api/radar</div>
-          <p class="reason-text" style="margin-top:4px;">O endpoint /api/radar consulta os ativos na brapi.dev, calcula indicadores técnicos e P/VP no servidor e cruza com manchetes filtradas via Gemini quando a chave está configurada na Vercel.</p>
+          <p class="reason-text" style="margin-top:4px;">O endpoint /api/radar consulta ações e FIIs na brapi.dev, calcula indicadores técnicos e P/VP no servidor e cruza com manchetes filtradas via Gemini quando a chave está configurada na Vercel.</p>
         </div>
 
         <div class="asset-card">
@@ -1006,26 +1011,27 @@
     const B3_FALLBACK_ASSETS = [
       { symbol: 'PETR4', name: 'Petrobras PN', price: 38.40, changePct: 1.45, rsi14: 54, sma20: 37.80, sma50: 36.90, finalScore: 88, verdict: 'Tendência Saudável', summary: 'RSI(14) em 54 e preço acima das médias de 20 e 50 períodos.' },
       { symbol: 'VALE3', name: 'Vale ON', price: 61.15, changePct: 1.10, rsi14: 52, sma20: 60.20, sma50: 59.40, finalScore: 86, verdict: 'Equilibrado', summary: 'RSI(14) em 52 com suporte sustentado acima da média de 20 períodos.' },
-      { symbol: 'ITUB4', name: 'Itaú Unibanco PN', price: 35.90, changePct: 0.92, rsi14: 56, sma20: 35.10, sma50: 34.40, finalScore: 85, verdict: 'Tendência Saudável', summary: 'RSI(14) em 56 e alinhamento positivo entre médias curtas e longas.' },
-      { symbol: 'MGLU3', name: 'Magazine Luiza ON', price: 9.92, changePct: -1.20, rsi14: 44, sma20: 10.15, sma50: 10.40, finalScore: 72, verdict: 'Atenção Gráfica', summary: 'RSI(14) em 44; monitorar reação próxima à média de 20 períodos.' }
+      { symbol: 'ITUB4', name: 'Itaú Unibanco PN', price: 35.90, changePct: 0.92, rsi14: 56, sma20: 35.10, sma50: 34.40, finalScore: 85, verdict: 'Tendência Saudável', summary: 'RSI(14) em 56 e alinhamento positivo entre médias curtas e longas.' }
     ];
 
     const FUNDS_FALLBACK = [
-      { symbol: 'HGLG11', name: 'Pátria Logística FII', segment: 'Logística', price: 151.10, changePct: 0.35, vp: 155.80, pvp: 0.97, dy12m: 8.8, baseScore: 86, finalScore: 88, verdict: 'Desconto Patrimonial', summary: 'Galpões logísticos AAA com baixa vacância e negociado com leve desconto patrimonial.' },
-      { symbol: 'KNCR11', name: 'Kinea Rendimentos Imob.', segment: 'Papel (CDI)', price: 102.40, changePct: 0.22, vp: 101.40, pvp: 1.01, dy12m: 11.4, baseScore: 85, finalScore: 87, verdict: 'Preço Justo + Renda', summary: 'Carteira pulverizada em CRIs indexados ao CDI com excelente proteção contra juros altos.' },
-      { symbol: 'MXRF11', name: 'Maxi Renda FII', segment: 'Híbrido / Papel', price: 9.65, changePct: 0.10, vp: 9.75, pvp: 0.99, dy12m: 11.8, baseScore: 85, finalScore: 86, verdict: 'Preço Justo + Renda', summary: 'Alta liquidez na B3, cota acessível e dividendos mensais regulares isentos de IR.' }
+      { symbol: 'MXRF11', name: 'Maxi Renda FII', segment: 'Híbrido / Papel', price: 9.65, changePct: 0.10, vp: 9.75, pvp: 0.99, dy12m: 11.8, baseScore: 85, finalScore: 88, verdict: 'Preço Justo + Renda', summary: 'Alta liquidez na B3, cota acessível e dividendos mensais regulares isentos de IR.' },
+      { symbol: 'HGLG11', name: 'Pátria Logística FII', segment: 'Logística', price: 151.10, changePct: 0.35, vp: 155.80, pvp: 0.97, dy12m: 8.8, baseScore: 86, finalScore: 87, verdict: 'Desconto Patrimonial', summary: 'Galpões logísticos AAA com baixa vacância e negociado com leve desconto patrimonial.' },
+      { symbol: 'KNCR11', name: 'Kinea Rendimentos Imob.', segment: 'Papel (CDI)', price: 102.40, changePct: 0.22, vp: 101.40, pvp: 1.01, dy12m: 11.4, baseScore: 85, finalScore: 86, verdict: 'Preço Justo + Renda', summary: 'Carteira pulverizada em CRIs indexados ao CDI com excelente proteção contra juros altos.' }
     ];
 
     const state = {
       activeTab: 'acoes',
       stockFilter: 'ALL',
       fiiFilter: 'ALL',
+      dtFilter: 'ALL',
       timezone: localStorage.getItem('cp_tz') || 'auto',
       darkMode: localStorage.getItem('cp_dark') === '1',
       userProfile: localStorage.getItem('cp_profile') || '',
       livePrices: { BTC: 96500, ETH: 3420, SOL: 218, USDBRL: 5.75 },
       b3Assets: B3_FALLBACK_ASSETS,
       b3Funds: FUNDS_FALLBACK,
+      b3DayTrade: [],
       liveNews: FALLBACK_NEWS,
       fiiNews: FALLBACK_NEWS,
       engineLabel: 'Aguardando /api/radar',
@@ -1183,6 +1189,9 @@
         if (Array.isArray(data.funds) && data.funds.length > 0) {
           state.b3Funds = data.funds;
         }
+        if (Array.isArray(data.dayTrade)) {
+          state.b3DayTrade = data.dayTrade;
+        }
         if (Array.isArray(data.headlines) && data.headlines.length > 0) {
           state.liveNews = data.headlines.map(title => ({
             title,
@@ -1215,6 +1224,7 @@
       applyNewsToTickerAndUI();
       renderStocks();
       renderFunds();
+      renderDayTrade();
     }
 
     function fmtBRL(v) {
@@ -1291,9 +1301,10 @@
     }
 
     document.querySelectorAll('.filter-btn').forEach(btn => {
+      if (!btn.dataset.filter) return;
       btn.addEventListener('click', () => {
         state.stockFilter = btn.dataset.filter;
-        document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.filter-btn[data-filter]').forEach(b => b.classList.remove('active'));
         btn.classList.add('active');
         renderStocks();
       });
@@ -1325,7 +1336,7 @@
                 <div>
                   <span class="rank-badge">#${idx + 1}</span>
                   <span class="ticker-name">${f.symbol}</span>
-                  <span style="font-size:11px; color:var(--text-muted); margin-left:4px;">• ${f.segment || 'FII'}</span>
+                  <span style="font-size:11px; color:var(--text-muted); margin-left:4px;">• ${f.segment || 'FII B3'}</span>
                 </div>
                 <div class="asset-fullname">${f.name} • ${f.verdict || 'Renda Recorrente'}</div>
               </div>
@@ -1431,25 +1442,40 @@
     }
 
     function renderDayTrade() {
-      const { b3AcoesOpen, b3FutOpen, euaOpen } = getMarketStatuses();
+      const { b3AcoesOpen, b3FutOpen } = getMarketStatuses();
       const alertEl = document.getElementById('dayTradeHoursAlert');
 
-      if (!b3AcoesOpen && !b3FutOpen && !euaOpen) {
-        alertEl.innerHTML = '🌙 <strong>Pregões B3 e EUA Fechados Agora:</strong> Para evitar operações fora de horário, o radar destaca abaixo as oportunidades ativas no mercado <strong>Cripto 24/7</strong> (aberto agora) e o mapa de observação para a próxima abertura.';
+      if (b3AcoesOpen || b3FutOpen) {
+        alertEl.innerHTML = '🟢 <strong>Pregão B3 Aberto Agora:</strong> Setups intradiários de ações líquidas da B3 e Cripto 24/7 com entrada, alvo no mesmo dia e Stop Loss calculados ao vivo.';
       } else {
-        alertEl.innerHTML = '🟢 <strong>Pregão Ativo Agora:</strong> Oportunidades intradiárias atualizadas com faixa de entrada, alvo no mesmo dia e Stop Loss técnico.';
+        alertEl.innerHTML = '🌙 <strong>Pregão B3 Fechado Agora:</strong> Operações em <strong>Cripto 24/7</strong> seguem ativas abaixo, junto com o mapa de observação para a próxima abertura da B3 às 10h.';
       }
 
-      const btc = state.livePrices.BTC;
-      const eth = state.livePrices.ETH;
-      const sol = state.livePrices.SOL;
+      const b3Cards = (state.b3DayTrade || []).map(item => ({
+        ticker: item.symbol,
+        name: `${item.name} (${fmtBRL(item.price)} • ${formatChangePct(item.changePct)})`,
+        marketType: 'B3',
+        openNow: b3AcoesOpen,
+        dir: item.direction,
+        score: item.finalScore,
+        entry: `${fmtBRL(item.entryLow)} – ${fmtBRL(item.entryHigh)}`,
+        target: `${fmtBRL(item.targetPrice)} (${item.targetPct})`,
+        stop: `${fmtBRL(item.stopPrice)} (${item.stopPct})`,
+        reason: `${item.trigger} Relação Risco/Retorno ${item.riskReward}.`
+      }));
 
-      const dtItems = [
+      const btc = state.livePrices.BTC;
+      const sol = state.livePrices.SOL;
+      const eth = state.livePrices.ETH;
+
+      const cryptoCards = [
         {
           ticker: 'BTC / USDT',
           name: 'Bitcoin (Mercado Cripto 24/7)',
+          marketType: 'CRYPTO',
           openNow: true,
           dir: 'COMPRA (LONG)',
+          score: 88,
           entry: `${fmtUSD(btc * 0.997)} – ${fmtUSD(btc * 1.002)}`,
           target: `${fmtUSD(btc * 1.021)} (+2,1%)`,
           stop: `${fmtUSD(btc * 0.988)} (-1,2%)`,
@@ -1458,8 +1484,10 @@
         {
           ticker: 'SOL / USDT',
           name: 'Solana (Mercado Cripto 24/7)',
+          marketType: 'CRYPTO',
           openNow: true,
           dir: 'COMPRA (LONG)',
+          score: 86,
           entry: `${fmtUSD(sol * 0.996)} – ${fmtUSD(sol * 1.003)}`,
           target: `${fmtUSD(sol * 1.028)} (+2,8%)`,
           stop: `${fmtUSD(sol * 0.985)} (-1,5%)`,
@@ -1468,37 +1496,38 @@
         {
           ticker: 'ETH / USDT',
           name: 'Ethereum (Mercado Cripto 24/7)',
+          marketType: 'CRYPTO',
           openNow: true,
           dir: 'COMPRA (LONG)',
+          score: 84,
           entry: `${fmtUSD(eth * 0.997)} – ${fmtUSD(eth * 1.002)}`,
           target: `${fmtUSD(eth * 1.022)} (+2,2%)`,
           stop: `${fmtUSD(eth * 0.988)} (-1,2%)`,
           reason: 'Acompanha fluxo institucional com relação risco/retorno favorável para saída no mesmo dia.'
-        },
-        {
-          ticker: 'WINFUT (Mini Índice)',
-          name: 'Contrato Futuro Ibovespa • B3 (09h–18h25)',
-          openNow: b3FutOpen,
-          dir: 'OBSERVAR ABERTURA',
-          entry: 'Região de ajuste VWAP',
-          target: '+450 a +650 pts',
-          stop: '-220 pts',
-          reason: b3FutOpen ? 'Fluxo ativo no índice futuro com rompimento da máxima da primeira hora.' : 'Aguardar abertura do pregão B3 às 09h00 para validar gap e fluxo institucional.'
         }
       ];
 
-      document.getElementById('dayTradeList').innerHTML = dtItems.map(d => `
-        <div class="asset-card" style="opacity:${d.openNow ? '1' : '0.82'};">
+      let allCards = b3AcoesOpen ? [...b3Cards, ...cryptoCards] : [...cryptoCards, ...b3Cards];
+      if (state.dtFilter === 'B3') {
+        allCards = b3Cards;
+      }
+
+      document.getElementById('dayTradeList').innerHTML = allCards.map((d, idx) => `
+        <div class="asset-card" style="opacity:${d.openNow ? '1' : '0.84'};">
           <div class="asset-top">
             <div>
-              <div class="ticker-name">${d.ticker}</div>
+              <div>
+                <span class="rank-badge">#${idx + 1}</span>
+                <span class="ticker-name">${d.ticker}</span>
+                <span style="font-size:11px; color:var(--text-muted); margin-left:4px;">${d.marketType === 'B3' ? '🇧🇷 B3' : '₿ 24/7'}</span>
+              </div>
               <div class="asset-fullname">${d.name}</div>
             </div>
             <div class="score-box">
               <span class="status-chip ${d.openNow ? 'status-open' : 'status-closed'}">
-                ${d.openNow ? '● OPERÁVEL AGORA' : '🕒 AGUARDAR PREGÃO'}
+                ${d.openNow ? '● OPERÁVEL AGORA' : '🕒 PRÓXIMA ABERTURA'}
               </span>
-              <div style="font-size:11px; font-weight:800; color:var(--primary); margin-top:4px;">${d.dir}</div>
+              <div style="font-size:11px; font-weight:800; color:var(--primary); margin-top:4px;">${d.dir} • ${d.score}/100</div>
             </div>
           </div>
           <div class="metrics-grid">
@@ -1519,6 +1548,15 @@
         </div>
       `).join('');
     }
+
+    document.querySelectorAll('.dt-filter-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.dtFilter = btn.dataset.dtfilter;
+        document.querySelectorAll('.dt-filter-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        renderDayTrade();
+      });
+    });
 
     const quizModal = document.getElementById('quizModal');
 
