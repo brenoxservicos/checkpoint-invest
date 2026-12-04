@@ -531,6 +531,38 @@ function parseJsonArraySafely(rawText) {
   }
 }
 
+async function resolveAvailableModels(apiKey) {
+  const preferred = [
+    'gemini-3-flash-preview',
+    'gemini-3.1-flash-lite-preview',
+    'gemini-2.5-flash',
+    'gemini-2.5-pro'
+  ];
+  try {
+    const res = await fetchWithTimeout(
+      `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`,
+      {},
+      3500
+    );
+    if (!res.ok) return preferred;
+    const data = await res.json();
+    const models = Array.isArray(data?.models) ? data.models : [];
+    const usable = models
+      .filter(m => Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes('generateContent'))
+      .map(m => String(m.name || '').replace(/^models\//, ''))
+      .filter(name => name.includes('gemini') && !name.includes('tts') && !name.includes('image') && !name.includes('embedding'));
+
+    if (usable.length === 0) return preferred;
+
+    const prioritized = preferred.filter(p => usable.includes(p));
+    const extras = usable.filter(u => !prioritized.includes(u) && (u.includes('flash') || u.includes('pro')));
+    const combined = [...prioritized, ...extras];
+    return combined.length > 0 ? combined.slice(0, 4) : preferred;
+  } catch (_) {
+    return preferred;
+  }
+}
+
 async function callGeminiModel(model, prompt, apiKey) {
   const res = await fetchWithTimeout(
     `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`,
@@ -559,7 +591,7 @@ async function callGeminiModel(model, prompt, apiKey) {
   return parsed;
 }
 
-async function selectTop10WithGemini(candidates, headlines, apiKey, assetType = 'acoes') {
+async function selectTop10WithGemini(candidates, headlines, apiKey, assetType = 'acoes', modelsToTry = []) {
   const sortedByScore = [...candidates].sort((a, b) => b.finalScore - a.finalScore);
   const topFallback = sortedByScore.slice(0, 10);
 
@@ -597,10 +629,10 @@ Candidatos: ${JSON.stringify(shortlisted)}`
 Manchetes: ${headlines.slice(0, 5).join(' | ') || 'Nenhuma'}
 Candidatos: ${JSON.stringify(shortlisted)}`;
 
-  const modelsToTry = ['gemini-2.5-flash'];
+  const list = modelsToTry.length > 0 ? modelsToTry : ['gemini-3-flash-preview', 'gemini-3.1-flash-lite-preview', 'gemini-2.5-flash'];
   let lastError = '';
 
-  for (const model of modelsToTry) {
+  for (const model of list) {
     try {
       const parsed = await callGeminiModel(model, prompt, apiKey);
       if (!Array.isArray(parsed) || parsed.length === 0) {
@@ -686,19 +718,20 @@ export default async function handler(req, res) {
     const brapiToken = (process.env.BRAPI_TOKEN || '').trim();
     const geminiKey = (process.env.GEMINI_API_KEY || '').trim();
 
-    const [universe, headlines, rawFiiUniverse, fiiHeadlines] = await Promise.all([
+    const [universe, headlines, rawFiiUniverse, fiiHeadlines, availableModels] = await Promise.all([
       fetchSafeUniverse(brapiToken),
       fetchMarketHeadlines(),
       fetchFiiUniverse(brapiToken),
-      fetchFiiHeadlines()
+      fetchFiiHeadlines(),
+      geminiKey ? resolveAvailableModels(geminiKey) : Promise.resolve([])
     ]);
 
     const fiiUniverse = rawFiiUniverse.length > 0 ? rawFiiUniverse : buildFallbackFiiUniverse();
     const evaluated = universe.map(item => evaluateCandidate(item, headlines));
     const evaluatedFiis = fiiUniverse.map(item => evaluateFiiCandidate(item, fiiHeadlines));
 
-    const ranked = await selectTop10WithGemini(evaluated, headlines, geminiKey, 'acoes');
-    const rankedFiis = await selectTop10WithGemini(evaluatedFiis, fiiHeadlines, geminiKey, 'fiis');
+    const ranked = await selectTop10WithGemini(evaluated, headlines, geminiKey, 'acoes', availableModels);
+    const rankedFiis = await selectTop10WithGemini(evaluatedFiis, fiiHeadlines, geminiKey, 'fiis', availableModels);
 
     const aiNoteBySymbol = new Map();
     for (const item of ranked.items) {
