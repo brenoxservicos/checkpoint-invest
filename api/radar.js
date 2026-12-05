@@ -1,4 +1,4 @@
-const GEMINI_MODEL = 'gemini-2.5-flash';
+const GEMINI_MODELS = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-2.5-flash-lite'];
 
 const STOCK_CANDIDATES = [
   'PETR4', 'VALE3', 'ITUB4', 'BBDC4', 'ABEV3', 'WEGE3', 'RENT3', 'B3SA3', 'BBAS3', 'SUZB3',
@@ -90,7 +90,7 @@ function decodeXmlEntities(text = '') {
 async function fetchGoogleRssHeadlines(query, fallbackList) {
   try {
     const rssUrl = `https://news.google.com/rss/search?q=${encodeURIComponent(query)}&hl=pt-BR&gl=BR&ceid=BR:pt-419`;
-    const res = await fetchWithTimeout(rssUrl, {}, 4000);
+    const res = await fetchWithTimeout(rssUrl, {}, 3800);
     if (!res.ok) return fallbackList;
     const xml = await res.text();
     const items = [...xml.matchAll(/<item>([\s\S]*?)<\/item>/g)];
@@ -299,7 +299,7 @@ async function fetchStocksUniverse(token, headlines) {
     const url = token
       ? `https://brapi.dev/api/quote/${tickersParam}?token=${encodeURIComponent(token)}`
       : `https://brapi.dev/api/quote/${tickersParam}`;
-    const res = await fetchWithTimeout(url, {}, 5000);
+    const res = await fetchWithTimeout(url, {}, 4200);
     if (res.ok) {
       const data = await res.json();
       const results = Array.isArray(data.results) ? data.results : [];
@@ -332,7 +332,7 @@ async function fetchFiisUniverse(token, fiiHeadlines) {
     const url = token
       ? `https://brapi.dev/api/quote/${symbols}?token=${encodeURIComponent(token)}`
       : `https://brapi.dev/api/quote/${symbols}`;
-    const res = await fetchWithTimeout(url, {}, 4500);
+    const res = await fetchWithTimeout(url, {}, 4200);
     if (res.ok) {
       const data = await res.json();
       for (const r of (data.results || [])) {
@@ -402,93 +402,97 @@ function applyAiAdjustmentsToList(candidates, aiItems, targetCount) {
 
 async function runCombinedGeminiRanking(topStocks15, topFiis12, stockHeadlines, fiiHeadlines, cryptoHeadlines) {
   const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) {
-    return {
-      topStocks10: topStocks15.slice(0, 10),
-      topFiis10: topFiis12.slice(0, 10),
-      cryptoNotes: [],
-      engineUsed: 'Triagem Técnica + Notícias'
-    };
-  }
+  const fallbackResult = {
+    topStocks10: topStocks15.slice(0, 10),
+    topFiis10: topFiis12.slice(0, 10),
+    cryptoNotes: [],
+    engineUsed: 'Triagem Técnica + Notícias'
+  };
+
+  if (!apiKey) return fallbackResult;
+
+  const compactStocks = topStocks15.slice(0, 10).map(s => ({
+    s: s.symbol,
+    p: s.price,
+    c: s.changePct,
+    rsi: s.rsi14,
+    b: s.baseScore,
+    n: s.breakdown?.matchedHeadline ? s.breakdown.matchedHeadline.slice(0, 70) : ''
+  }));
+
+  const compactFiis = topFiis12.slice(0, 10).map(f => ({
+    s: f.symbol,
+    pvp: f.pvp,
+    dy: f.dy12m,
+    b: f.baseScore,
+    n: f.breakdown?.matchedHeadline ? f.breakdown.matchedHeadline.slice(0, 70) : ''
+  }));
 
   const prompt = [
-    'Você é um analista quantitativo e de mercado financeiro brasileiro. Avalie os candidatos pré-filtrados de AÇÕES B3 e FIIs cruzando com as manchetes atuais e retorne APENAS um JSON válido sem markdown.',
-    'Para cada item, aplique "delta" inteiro entre -4 e +4 para refinar o score conforme fundamentos/indicadores e notícias, além de "verdict", "summary" curto em português e "reason" objetivo do ajuste.',
-    'Retorne também "cryptoNotes" (até 4 notas curtas sobre BTC, ETH, SOL e cripto 24/7).',
-    'Formato exato: {"acoes":[{"symbol":"","delta":0,"verdict":"","summary":"","reason":""}],"fiis":[{"symbol":"","delta":0,"verdict":"","summary":"","reason":""}],"cryptoNotes":[{"code":"BTC","note":""}]}',
-    '',
-    'MANCHETES B3/MACRO:',
-    JSON.stringify(stockHeadlines.slice(0, 6)),
-    'TOP 15 CANDIDATOS AÇÕES:',
-    JSON.stringify(topStocks15.map(s => ({
-      symbol: s.symbol,
-      name: s.name,
-      price: s.price,
-      changePct: s.changePct,
-      rsi14: s.rsi14,
-      baseScore: s.baseScore,
-      matchedHeadline: s.breakdown.matchedHeadline
-    }))),
-    '',
-    'MANCHETES FIIS/IFIX:',
-    JSON.stringify(fiiHeadlines.slice(0, 6)),
-    'TOP 12 CANDIDATOS FIIS:',
-    JSON.stringify(topFiis12.map(f => ({
-      symbol: f.symbol,
-      name: f.name,
-      segment: f.segment,
-      price: f.price,
-      pvp: f.pvp,
-      dy12m: f.dy12m,
-      baseScore: f.baseScore,
-      matchedHeadline: f.breakdown.matchedHeadline
-    }))),
-    '',
-    'MANCHETES CRIPTO:',
-    JSON.stringify(cryptoHeadlines.slice(0, 5))
+    'Analise os candidatos de AÇÕES (s=ticker, p=preço, c=var%, rsi, b=score base, n=manchete) e FIIS (s=ticker, pvp, dy, b=score base, n=manchete).',
+    'Retorne SOMENTE JSON válido: {"acoes":[{"s":"","d":0,"v":"","m":"","r":""}],"fiis":[{"s":"","d":0,"v":"","m":"","r":""}]}',
+    'Onde "d" é ajuste inteiro de -4 a +4, "v" é veredito curto, "m" é resumo curto e "r" é motivo objetivo do ajuste.',
+    'MANCHETES_B3:', JSON.stringify(stockHeadlines.slice(0, 4)),
+    'ACOES:', JSON.stringify(compactStocks),
+    'MANCHETES_FIIS:', JSON.stringify(fiiHeadlines.slice(0, 4)),
+    'FIIS:', JSON.stringify(compactFiis)
   ].join('\n');
 
-  try {
-    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${encodeURIComponent(apiKey)}`;
-    const res = await fetchWithTimeout(
-      endpoint,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: prompt }] }],
-          generationConfig: {
-            temperature: 0.25,
-            responseMimeType: 'application/json'
-          }
-        })
-      },
-      7500
-    );
+  for (const modelName of GEMINI_MODELS) {
+    try {
+      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const res = await fetchWithTimeout(
+        endpoint,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: prompt }] }],
+            generationConfig: {
+              temperature: 0.2
+            }
+          })
+        },
+        6500
+      );
 
-    if (!res.ok) {
-      throw new Error(`gemini_status_${res.status}`);
+      if (!res.ok) continue;
+
+      const payload = await res.json();
+      const rawText = payload?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+      const jsonMatch = rawText.match(/\{[\s\S]*\}/);
+      if (!jsonMatch) continue;
+
+      const parsed = JSON.parse(jsonMatch[0]);
+      const normAcoes = (parsed.acoes || []).map(x => ({
+        symbol: x.s,
+        delta: x.d,
+        verdict: x.v,
+        summary: x.m,
+        reason: x.r
+      }));
+      const normFiis = (parsed.fiis || []).map(x => ({
+        symbol: x.s,
+        delta: x.d,
+        verdict: x.v,
+        summary: x.m,
+        reason: x.r
+      }));
+
+      if (normAcoes.length === 0 && normFiis.length === 0) continue;
+
+      return {
+        topStocks10: applyAiAdjustmentsToList(topStocks15, normAcoes, 10),
+        topFiis10: applyAiAdjustmentsToList(topFiis12, normFiis, 10),
+        cryptoNotes: [],
+        engineUsed: `IA (${modelName})`
+      };
+    } catch (_) {
+      continue;
     }
-
-    const payload = await res.json();
-    const rawText = payload?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-    const cleaned = rawText.replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
-    const parsed = JSON.parse(cleaned);
-
-    return {
-      topStocks10: applyAiAdjustmentsToList(topStocks15, parsed.acoes, 10),
-      topFiis10: applyAiAdjustmentsToList(topFiis12, parsed.fiis, 10),
-      cryptoNotes: Array.isArray(parsed.cryptoNotes) ? parsed.cryptoNotes : [],
-      engineUsed: `IA (${GEMINI_MODEL})`
-    };
-  } catch (_) {
-    return {
-      topStocks10: topStocks15.slice(0, 10),
-      topFiis10: topFiis12.slice(0, 10),
-      cryptoNotes: [],
-      engineUsed: 'Triagem Técnica + Notícias'
-    };
   }
+
+  return fallbackResult;
 }
 
 function buildDayTradeSetups(topStocks, cryptoQuotes, cryptoHeadlines, cryptoNotes) {
@@ -585,7 +589,7 @@ async function fetchCryptoQuotes() {
   try {
     const ids = CRYPTO_UNIVERSE.map(c => c.id).join(',');
     const url = `https://api.coingecko.com/api/v3/simple/price?ids=${encodeURIComponent(ids)}&vs_currencies=usd&include_24hr_change=true`;
-    const res = await fetchWithTimeout(url, {}, 4000);
+    const res = await fetchWithTimeout(url, {}, 3800);
     if (res.ok) {
       const data = await res.json();
       return CRYPTO_UNIVERSE.map(c => {
