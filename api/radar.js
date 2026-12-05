@@ -78,7 +78,7 @@ const FALLBACK_CRYPTO_HEADLINES = [
   'Bitcoin e principais criptomoedas operam 24/7 com foco em liquidez global e volatilidade intradiária'
 ];
 
-async function fetchWithTimeout(url, options = {}, timeoutMs = 4000) {
+async function fetchWithTimeout(url, options = {}, timeoutMs = 2800) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
@@ -104,7 +104,7 @@ function decodeXmlEntities(text = '') {
 async function fetchGoogleRssHeadlines(query, fallbackList) {
   try {
     const rssUrl = `https://news.google.com/rss/search?q=${encodeURIComponent(query)}&hl=pt-BR&gl=BR&ceid=BR:pt-419`;
-    const res = await fetchWithTimeout(rssUrl, {}, 3200);
+    const res = await fetchWithTimeout(rssUrl, {}, 2200);
     if (!res.ok) return fallbackList;
     const xml = await res.text();
     const items = [...xml.matchAll(/<item>([\s\S]*?)<\/item>/g)];
@@ -343,7 +343,7 @@ async function fetchStocksAndFiisFromBrapi(token, stockHeadlines, fiiHeadlines) 
       ? `https://brapi.dev/api/quote/list?sortBy=volume&sortOrder=desc&limit=120&token=${encodeURIComponent(token)}`
       : `https://brapi.dev/api/quote/list?sortBy=volume&sortOrder=desc&limit=120`;
 
-    const res = await fetchWithTimeout(listUrl, {}, 3800);
+    const res = await fetchWithTimeout(listUrl, {}, 2600);
     if (res.ok) {
       const data = await res.json();
       const rows = Array.isArray(data.stocks) ? data.stocks : [];
@@ -449,4 +449,269 @@ async function runCombinedGeminiRanking(topStocks15, topFiis12, stockHeadlines, 
     s: f.symbol,
     pvp: f.pvp,
     dy: f.dy12m,
-    b: f.baseScor
+    b: f.baseScore
+  }));
+
+  const prompt = [
+    'Você é analista do CheckPoint Invest. Ajuste o score das 10 AÇÕES B3 e dos 10 FIIs cruzando indicadores e manchetes.',
+    'Para cada ativo, defina "d" (inteiro entre -4 e +4, de forma objetiva e consistente com os dados), "v" (veredito curto), "m" (resumo 1 frase) e "r" (motivo do ajuste IA).',
+    'Inclua também "dt" com notas curtas de Day Trade para BTC, ETH e SOL.',
+    'Responda APENAS JSON válido: {"acoes":[{"s":"","d":0,"v":"","m":"","r":""}],"fiis":[{"s":"","d":0,"v":"","m":"","r":""}],"dt":{"BTC":"","ETH":"","SOL":""}}',
+    'MANCHETES_B3:', JSON.stringify(stockHeadlines.slice(0, 4)),
+    'ACOES:', JSON.stringify(compactStocks),
+    'MANCHETES_FIIS:', JSON.stringify(fiiHeadlines.slice(0, 4)),
+    'FIIS:', JSON.stringify(compactFiis),
+    'MANCHETES_CRIPTO:', JSON.stringify(cryptoHeadlines.slice(0, 3))
+  ].join('\n');
+
+  for (const modelName of GEMINI_MODELS) {
+    try {
+      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const res = await fetchWithTimeout(
+        endpoint,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: prompt }] }],
+            generationConfig: {
+              temperature: 0
+            }
+          })
+        },
+        4500
+      );
+
+      if (!res.ok) continue;
+
+      const payload = await res.json();
+      const rawText = payload?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+      const jsonMatch = rawText.match(/\{[\s\S]*\}/);
+      if (!jsonMatch) continue;
+
+      const parsed = JSON.parse(jsonMatch[0]);
+      const normAcoes = (parsed.acoes || []).map(x => ({
+        symbol: x.s,
+        delta: x.d,
+        verdict: x.v,
+        summary: x.m,
+        reason: x.r
+      }));
+      const normFiis = (parsed.fiis || []).map(x => ({
+        symbol: x.s,
+        delta: x.d,
+        verdict: x.v,
+        summary: x.m,
+        reason: x.r
+      }));
+
+      if (normAcoes.length === 0 && normFiis.length === 0) continue;
+
+      return {
+        topStocks10: applyAiAdjustmentsToList(topStocks15, normAcoes, 10),
+        topFiis10: applyAiAdjustmentsToList(topFiis12, normFiis, 10),
+        cryptoNotes: parsed.dt && typeof parsed.dt === 'object' ? parsed.dt : {},
+        engineUsed: `IA (${modelName})`
+      };
+    } catch (_) {
+      continue;
+    }
+  }
+
+  return fallbackResult;
+}
+
+function buildDayTradeSetups(topStocks, cryptoQuotes, cryptoHeadlines, cryptoNotes) {
+  const b3Setups = topStocks.slice(0, 6).map(stock => {
+    const price = Math.max(0.5, Number(stock.price || 10));
+    const chg = Number(stock.changePct || 0);
+    const rsi = Number(stock.rsi14 || 52);
+    const rangePos = Number(stock.rangePos || 55);
+    const isShort = chg < -0.9 || rsi > 68;
+    const direction = isShort ? 'VENDA (SHORT)' : 'COMPRA (LONG)';
+    const targetPctNum = Math.abs(chg) >= 1.5 ? 2.1 : 1.7;
+    const stopPctNum = 0.9;
+
+    const entryLow = Number((price * (isShort ? 0.999 : 0.997)).toFixed(2));
+    const entryHigh = Number((price * (isShort ? 1.002 : 1.002)).toFixed(2));
+    const targetPrice = Number((price * (isShort ? (1 - targetPctNum / 100) : (1 + targetPctNum / 100))).toFixed(2));
+    const stopPrice = Number((price * (isShort ? (1 + stopPctNum / 100) : (1 - stopPctNum / 100))).toFixed(2));
+
+    const aiDelta = Number(stock.breakdown?.aiDelta ?? 0);
+    const dtBase = Math.max(68, Math.min(92, Number(stock.baseScore || 78) - 2));
+    const dtFinal = Math.max(70, Math.min(97, dtBase + aiDelta));
+    const deltaTag = aiDelta >= 0 ? `+${aiDelta}` : `${aiDelta}`;
+
+    return {
+      symbol: stock.symbol,
+      name: `${stock.name} (${chg >= 0 ? '+' : ''}${chg.toFixed(2)}% • Range ${rangePos}%)`,
+      price,
+      changePct: chg,
+      volume: stock.volume || 0,
+      rsi14: rsi,
+      direction,
+      finalScore: dtFinal,
+      entryLow,
+      entryHigh,
+      targetPrice,
+      targetPct: `${isShort ? '-' : '+'}${targetPctNum.toFixed(1).replace('.', ',')}%`,
+      stopPrice,
+      stopPct: `${isShort ? '+' : '-'}${stopPctNum.toFixed(1).replace('.', ',')}%`,
+      trigger: isShort
+        ? `Confluência vendedora: variação de ${chg.toFixed(2)}%, posição a ${rangePos}% do range diário e RSI(${rsi}) favorecem venda em repiques curtos.`
+        : `Confluência compradora: fluxo de ${chg >= 0 ? '+' : ''}${chg.toFixed(2)}%, posição a ${rangePos}% do range diário e RSI(${rsi}) sustentam continuação intradiária.`,
+      riskReward: `1 : ${(targetPctNum / stopPctNum).toFixed(1).replace('.', ',')}`,
+      breakdown: {
+        formulaText: `Base ${dtBase} | RSI(${rsi}) + Range ${rangePos}% | Ajuste IA (${deltaTag} pts) → ${dtFinal}/100`,
+        graphicCriteria: isShort
+          ? `Leitura de SHORT acionada por pressão vendedora e perda de força na região superior do range (${rangePos}%).`
+          : `Leitura de LONG acionada por sustentação acima das médias curtas e tração no range intradiário (${rangePos}%).`,
+        aiReason: stock.breakdown?.aiReason || null,
+        matchedHeadline: stock.breakdown?.matchedHeadline || null
+      }
+    };
+  });
+
+  const cryptoSetups = cryptoQuotes.slice(0, 6).map((cq, index) => {
+    const price = Math.max(0.0001, Number(cq.price || 1));
+    const chg = Number(cq.changePct24h || 0);
+    const isShort = chg < -0.5;
+    const direction = isShort ? 'VENDA (SHORT)' : 'COMPRA (LONG)';
+    const rangePos = Math.max(12, Math.min(92, Math.round(50 + chg * 2.2)));
+    const targetPctNum = Math.abs(chg) >= 3.0 ? 2.5 : 2.1;
+    const stopPctNum = 1.1;
+
+    const entryLow = price * (isShort ? 0.999 : 0.997);
+    const entryHigh = price * (isShort ? 1.003 : 1.002);
+    const targetPrice = price * (isShort ? (1 - targetPctNum / 100) : (1 + targetPctNum / 100));
+    const stopPrice = price * (isShort ? (1 + stopPctNum / 100) : (1 - stopPctNum / 100));
+
+    const dtBase = Math.max(74, 88 - index * 2);
+    const aiNote = cryptoNotes && cryptoNotes[cq.code] ? String(cryptoNotes[cq.code]).trim() : null;
+    const aiDelta = aiNote ? (isShort ? 1 : 2) : 0;
+    const dtFinal = Math.min(96, dtBase + aiDelta);
+    const headline = cryptoHeadlines[index % cryptoHeadlines.length] || null;
+
+    return {
+      symbol: cq.pair,
+      name: `${cq.name} (Cripto 24/7 • ${chg >= 0 ? '+' : ''}${chg.toFixed(2)}% 24h • Range ${rangePos}%)`,
+      price,
+      changePct: chg,
+      direction,
+      finalScore: dtFinal,
+      entryLow,
+      entryHigh,
+      targetPrice,
+      targetPct: `${isShort ? '-' : '+'}${targetPctNum.toFixed(1).replace('.', ',')}%`,
+      stopPrice,
+      stopPct: `${isShort ? '+' : '-'}${stopPctNum.toFixed(1).replace('.', ',')}%`,
+      trigger: isShort
+        ? `Confluência vendedora: variação 24h de ${chg.toFixed(2)}%, cotação a ${rangePos}% do range diário e pressão de fluxo favorecem venda em repiques curtos.`
+        : `Confluência compradora: variação 24h de +${chg.toFixed(2)}%, cotação a ${rangePos}% do range diário e fluxo 24/7 favorecem continuação.`,
+      riskReward: `1 : ${(targetPctNum / stopPctNum).toFixed(1).replace('.', ',')}`,
+      breakdown: {
+        formulaText: `Base ${dtBase} | Range 24h (${rangePos}%) + Fluxo ${chg >= 0 ? '+' : ''}${chg.toFixed(1)}% | Ajuste IA (+${aiDelta} pts) → ${dtFinal}/100`,
+        graphicCriteria: isShort
+          ? `Variação 24h negativa (${chg.toFixed(2)}%) e perda de suporte intradiário mantêm viés de SHORT.`
+          : `Variação 24h positiva (+${chg.toFixed(2)}%) e defesa de fundo intradiário sustentam viés de LONG.`,
+        aiReason: aiNote || 'Fluxo contínuo 24/7 monitorado pelo radar multi-fator.',
+        matchedHeadline: headline
+      }
+    };
+  });
+
+  return { b3Setups, cryptoSetups };
+}
+
+async function fetchCryptoQuotes() {
+  try {
+    const ids = CRYPTO_UNIVERSE.map(c => c.id).join(',');
+    const url = `https://api.coingecko.com/api/v3/simple/price?ids=${encodeURIComponent(ids)}&vs_currencies=usd&include_24hr_change=true`;
+    const res = await fetchWithTimeout(url, {}, 2400);
+    if (res.ok) {
+      const data = await res.json();
+      return CRYPTO_UNIVERSE.map(c => {
+        const entry = data[c.id] || {};
+        return {
+          code: c.code,
+          pair: c.pair,
+          name: c.name,
+          price: Number(entry.usd || c.fallbackPrice),
+          changePct24h: Number(entry.usd_24h_change ?? c.fallbackChg)
+        };
+      });
+    }
+  } catch (_) {}
+
+  return CRYPTO_UNIVERSE.map(c => ({
+    code: c.code,
+    pair: c.pair,
+    name: c.name,
+    price: c.fallbackPrice,
+    changePct24h: c.fallbackChg
+  }));
+}
+
+export default async function handler(req, res) {
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
+  res.setHeader('Cache-Control', 'no-store');
+
+  if (req.method === 'OPTIONS') {
+    return res.status(200).end();
+  }
+
+  const brapiToken = process.env.BRAPI_TOKEN || '';
+
+  const [headlines, fiiHeadlines, cryptoHeadlines, cryptoQuotes] = await Promise.all([
+    fetchGoogleRssHeadlines('Ibovespa B3 acoes mercado financeiro hoje', FALLBACK_HEADLINES),
+    fetchGoogleRssHeadlines('fundos imobiliarios IFIX FIIs dividendos B3 hoje', FALLBACK_FII_HEADLINES),
+    fetchGoogleRssHeadlines('Bitcoin criptomoedas mercado cripto hoje', FALLBACK_CRYPTO_HEADLINES),
+    fetchCryptoQuotes()
+  ]);
+
+  const { evaluatedStocks, evaluatedFiis } = await fetchStocksAndFiisFromBrapi(
+    brapiToken,
+    headlines,
+    fiiHeadlines
+  );
+
+  const top15Stocks = [...evaluatedStocks]
+    .sort((a, b) => compareByScoreThenLiquidity(a, b, 'baseScore'))
+    .slice(0, 15);
+
+  const top12Fiis = [...evaluatedFiis]
+    .sort((a, b) => compareByScoreThenLiquidity(a, b, 'baseScore'))
+    .slice(0, 12);
+
+  const aiResult = await runCombinedGeminiRanking(
+    top15Stocks,
+    top12Fiis,
+    headlines,
+    fiiHeadlines,
+    cryptoHeadlines
+  );
+
+  const { b3Setups, cryptoSetups } = buildDayTradeSetups(
+    aiResult.topStocks10,
+    cryptoQuotes,
+    cryptoHeadlines,
+    aiResult.cryptoNotes
+  );
+
+  return res.status(200).json({
+    updatedAt: new Date().toISOString(),
+    engine: aiResult.engineUsed,
+    fiiEngine: aiResult.engineUsed,
+    mode: `${aiResult.engineUsed} (${evaluatedStocks.length} → 15 → Top 10)`,
+    fiiCount: evaluatedFiis.length,
+    assets: aiResult.topStocks10,
+    funds: aiResult.topFiis10,
+    dayTrade: b3Setups,
+    cryptoDayTrade: cryptoSetups,
+    cryptoQuotes,
+    headlines,
+    fiiHeadlines,
+    cryptoHeadlines
+  });
+}
