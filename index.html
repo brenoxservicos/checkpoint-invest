@@ -851,7 +851,7 @@
       <div class="card">
         <div class="section-header">
           <h2 class="section-title">⚡ Radar Day Trade em Tempo Real</h2>
-          <p class="section-sub">Ações líquidas da B3 (no pregão) e pares Cripto 24/7 com faixa de entrada, alvo no mesmo dia e Stop Loss calculados ao vivo.</p>
+          <p class="section-sub">Ações líquidas da B3 e Top Criptos 24/7 com direção LONG/SHORT multi-fator, faixa de entrada, alvo e Stop Loss calculados ao vivo.</p>
         </div>
 
         <div class="api-bar">
@@ -1494,9 +1494,11 @@
     }
 
     function fmtUSD(val) {
-      return 'US$ ' + Number(val || 0).toLocaleString('en-US', {
-        minimumFractionDigits: val < 1000 ? 2 : 0,
-        maximumFractionDigits: val < 1000 ? 2 : 0
+      const num = Number(val || 0);
+      const dec = num >= 1000 ? 0 : num >= 10 ? 2 : num >= 1 ? 3 : 4;
+      return 'US$ ' + num.toLocaleString('en-US', {
+        minimumFractionDigits: dec,
+        maximumFractionDigits: dec
       });
     }
 
@@ -1526,8 +1528,8 @@
           : `Fluxo intradiário em 24h (${formatChangePct(chg)}) favorece compra com controle de risco.`,
         formulaText: `Base 66 | Variação 24h ${formatChangePct(chg)} | Direção ${isShort ? 'Short' : 'Long'}`,
         graphicCriteria: isShort
-          ? `Variação 24h negativa (${formatChangePct(chg)}) aciona leitura de SHORT em vez de LONG automático.`
-          : `Variação 24h (${formatChangePct(chg)}) mantém leitura de LONG com alvo e stop calculados ao vivo.`,
+          ? `Variação 24h negativa (${formatChangePct(chg)}) aciona leitura de SHORT.`
+          : `Variação 24h (${formatChangePct(chg)}) mantém leitura de LONG.`,
         aiReason: null,
         matchedHeadline: (state.cryptoNews[0]?.title) || null
       };
@@ -1538,9 +1540,9 @@
       const alertEl = document.getElementById('dayTradeHoursAlert');
 
       if (state.dtFilter === 'CRYPTO') {
-        alertEl.innerHTML = '₿ <strong>Modo Cripto 24/7 Ativo:</strong> Direção (LONG/SHORT), entrada, alvo, stop e notícias calculados dinamicamente sobre a variação real de 24h.';
+        alertEl.innerHTML = '₿ <strong>Modo Cripto 24/7 Ativo:</strong> Top 6 oportunidades entre 10 criptomoedas líquidas com direção LONG/SHORT multi-fator (Range 24h + Fluxo + Notícias).';
       } else if (b3AcoesOpen || b3FutOpen) {
-        alertEl.innerHTML = '🟢 <strong>Pregão B3 Aberto Agora:</strong> Setups intradiários de ações líquidas da B3 e Cripto 24/7 com entrada, alvo no mesmo dia e Stop Loss calculados ao vivo.';
+        alertEl.innerHTML = '🟢 <strong>Pregão B3 Aberto Agora:</strong> Setups intradiários de ações líquidas da B3 e Top Criptos 24/7 com direção LONG/SHORT multi-fator calculados ao vivo.';
       } else {
         alertEl.innerHTML = '🌙 <strong>Pregão B3 Fechado Agora:</strong> Operações em <strong>Cripto 24/7</strong> seguem ativas abaixo, junto com o mapa de observação para a próxima abertura da B3 às 10h.';
       }
@@ -1559,7 +1561,7 @@
           stop: `${fmtBRL(item.stopPrice)} (${item.stopPct})`,
           reason: `${item.trigger} Relação Risco/Retorno ${item.riskReward}.`,
           formulaText: bd.formulaText || `Base 64 | Fluxo Intradiário + RSI(14) ${item.rsi14 ?? '--'}`,
-          graphicCriteria: bd.graphicCriteria || `Direção ${item.direction} validada pelo fluxo de volume na B3 e posição relativa à MM20.`,
+          graphicCriteria: bd.graphicCriteria || `Direção ${item.direction} validada pelo motor multi-fator na B3.`,
           aiReason: bd.aiReason || null,
           matchedHeadline: bd.matchedHeadline || null
         };
@@ -1579,16 +1581,16 @@
               target: `${fmtUSD(item.targetPrice)} (${item.targetPct})`,
               stop: `${fmtUSD(item.stopPrice)} (${item.stopPct})`,
               reason: `${item.trigger} Relação Risco/Retorno ${item.riskReward}.`,
-              formulaText: bd.formulaText || 'Base 66 | Fluxo 24h + Notícias Cripto',
+              formulaText: bd.formulaText || 'Base 64 | Range 24h + Fluxo + Notícias Cripto',
               graphicCriteria: bd.graphicCriteria || '',
               aiReason: bd.aiReason || null,
               matchedHeadline: bd.matchedHeadline || null
             };
           })
         : [
-            buildLocalCryptoFallbackCard('BTC / USDT', 'Bitcoin (Mercado Cripto 24/7)', state.livePrices.BTC, state.livePrices.BTC_CHG),
-            buildLocalCryptoFallbackCard('SOL / USDT', 'Solana (Mercado Cripto 24/7)', state.livePrices.SOL, state.livePrices.SOL_CHG),
-            buildLocalCryptoFallbackCard('ETH / USDT', 'Ethereum (Mercado Cripto 24/7)', state.livePrices.ETH, state.livePrices.ETH_CHG)
+            buildLocalCryptoFallbackCard('BTC / USDT', 'Bitcoin (Cripto 24/7)', state.livePrices.BTC, state.livePrices.BTC_CHG),
+            buildLocalCryptoFallbackCard('SOL / USDT', 'Solana (Cripto 24/7)', state.livePrices.SOL, state.livePrices.SOL_CHG),
+            buildLocalCryptoFallbackCard('ETH / USDT', 'Ethereum (Cripto 24/7)', state.livePrices.ETH, state.livePrices.ETH_CHG)
           ];
 
       let allCards = b3AcoesOpen ? [...b3Cards, ...cryptoCards] : [...cryptoCards, ...b3Cards];
