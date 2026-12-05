@@ -79,7 +79,7 @@
 
     body {
       padding-top: 132px;
-      padding-bottom: 92px;
+      padding-bottom: 104px;
     }
 
     .fixed-shell {
@@ -666,10 +666,20 @@
       margin-bottom: 14px;
     }
 
+    .drawer-section-label {
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+      margin: 14px 0 8px;
+      display: block;
+    }
+
     .drawer-item {
       width: 100%;
       text-align: left;
-      padding: 11px 12px;
+      padding: 10px 12px;
       border-radius: 10px;
       border: 1px solid var(--border);
       background: var(--surface-alt);
@@ -681,6 +691,31 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
+      text-decoration: none;
+    }
+
+    .drawer-item:active { transform: scale(0.98); }
+
+    .social-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .social-chip {
+      padding: 9px 10px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 700;
+      text-decoration: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
     }
 
     .input-field {
@@ -692,18 +727,16 @@
       color: var(--text);
       font-size: 12px;
       margin-top: 4px;
-      margin-bottom: 10px;
+      margin-bottom: 6px;
     }
 
-    .help-box {
-      background: var(--surface-alt);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 8px 10px;
+    .drawer-footer-note {
       font-size: 11px;
       color: var(--text-muted);
-      margin-bottom: 10px;
-      line-height: 1.4;
+      text-align: center;
+      margin-top: 14px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
     }
 
     .modal {
@@ -746,6 +779,64 @@
     }
 
     .quiz-opt:hover { border-color: var(--primary); }
+
+    .legal-prose p {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-bottom: 10px;
+      line-height: 1.5;
+    }
+
+    .legal-prose strong {
+      color: var(--text);
+    }
+
+    .cookie-banner {
+      position: fixed;
+      left: 12px;
+      right: 12px;
+      bottom: 72px;
+      max-width: 656px;
+      margin: 0 auto;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px 14px;
+      box-shadow: 0 10px 28px rgba(15, 23, 42, 0.25);
+      z-index: 55;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .cookie-actions {
+      display: flex;
+      gap: 8px;
+      justify-content: flex-end;
+      flex-wrap: wrap;
+    }
+
+    .cookie-btn-accept {
+      padding: 7px 14px;
+      border-radius: 8px;
+      border: none;
+      background: var(--primary);
+      color: #ffffff;
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .cookie-btn-info {
+      padding: 7px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
 
     .hidden { display: none !important; }
   </style>
@@ -795,13 +886,13 @@
       <div class="card">
         <div class="section-header">
           <h1 class="section-title">📈 Radar B3 em Tempo Real</h1>
-          <p class="section-sub">Triagem técnica (RSI, médias móveis e variação) cruzada com notícias filtradas no servidor (/api/radar).</p>
+          <p class="section-sub">Triagem técnica (RSI, médias móveis e variação) cruzada com notícias e inteligência de mercado ao vivo.</p>
         </div>
 
         <div class="engine-bar">
           <div style="display:flex; flex-direction:column; gap:4px; flex:1; min-width:170px;">
             <span id="newsSyncStatus">📰 Carregando radar B3...</span>
-            <span class="engine-badge" id="aiEngineBadge" style="width:fit-content;">⚡ Conectando /api/radar</span>
+            <span class="engine-badge" id="aiEngineBadge" style="width:fit-content;">⚡ Sincronizando Radar</span>
           </div>
           <button type="button" class="audit-pill-btn" id="openNewsAuditBtn">📰 Ver Leituras</button>
         </div>
@@ -812,7 +903,7 @@
         </div>
 
         <div class="context-banner" id="acoesContextBanner">
-          Exibindo os ativos da B3 ranqueados pelo motor /api/radar.
+          Exibindo os ativos da B3 ranqueados pelo motor CheckPoint Invest.
         </div>
 
         <div id="acoesList"></div>
@@ -823,13 +914,13 @@
       <div class="card">
         <div class="section-header">
           <h2 class="section-title">🏢 Top 10 Fundos Recomendados (FIIs)</h2>
-          <p class="section-sub">Triagem ao vivo na B3 cruzando cotação atual, P/VP patrimonial, Dividend Yield 12m e notícias do IFIX (/api/radar).</p>
+          <p class="section-sub">Triagem ao vivo na B3 cruzando cotação atual, P/VP patrimonial, Dividend Yield 12m e notícias do IFIX.</p>
         </div>
 
         <div class="engine-bar">
           <div style="display:flex; flex-direction:column; gap:4px; flex:1; min-width:170px;">
             <span id="fiiSyncStatus">🏢 Carregando FIIs da B3...</span>
-            <span class="engine-badge" id="fiiEngineBadge" style="width:fit-content;">⚡ Conectando /api/radar</span>
+            <span class="engine-badge" id="fiiEngineBadge" style="width:fit-content;">⚡ Sincronizando FIIs</span>
           </div>
           <button type="button" class="audit-pill-btn" id="openFiiNewsBtn">📰 Notícias FIIs</button>
         </div>
@@ -840,7 +931,7 @@
         </div>
 
         <div class="context-banner" id="fiiContextBanner">
-          ℹ️ Exibindo os 10 fundos imobiliários ranqueados ao vivo pelo motor /api/radar.
+          🏢 Exibindo os 10 fundos imobiliários ranqueados ao vivo pelo CheckPoint Invest.
         </div>
 
         <div id="fundosList"></div>
@@ -919,8 +1010,8 @@
         </div>
 
         <div class="asset-card" style="margin-top:14px;">
-          <div class="ticker-name">📊 Como funciona o Score B3 no /api/radar</div>
-          <p class="reason-text" style="margin-top:4px;">O endpoint /api/radar consulta ações e FIIs na brapi.dev, calcula indicadores técnicos e P/VP no servidor e cruza com manchetes filtradas via Gemini quando a chave está configurada na Vercel.</p>
+          <div class="ticker-name">📊 Como funciona o Score CheckPoint Invest</div>
+          <p class="reason-text" style="margin-top:4px;">O motor do CheckPoint Invest analisa indicadores técnicos (RSI, médias móveis, amplitude intradiária e P/VP) e cruza com manchetes financeiras em tempo real para calcular a pontuação de cada ativo.</p>
         </div>
 
         <div class="asset-card">
@@ -956,6 +1047,16 @@
     </button>
   </nav>
 
+  <div class="cookie-banner hidden" id="cookieBanner">
+    <div style="font-size:12px; color:var(--text);">
+      🍪 <strong>Privacidade & Cookies:</strong> Usamos armazenamento local e cookies essenciais para salvar seu tema, fuso horário, perfil do quiz e melhorar sua experiência no CheckPoint Invest.
+    </div>
+    <div class="cookie-actions">
+      <button type="button" class="cookie-btn-info" id="cookieDetailsBtn">Política de Cookies</button>
+      <button type="button" class="cookie-btn-accept" id="acceptCookiesBtn">Aceitar e Continuar</button>
+    </div>
+  </div>
+
   <div class="overlay" id="drawerOverlay"></div>
   <aside class="drawer" id="sideDrawer">
     <div class="drawer-header">
@@ -963,8 +1064,9 @@
       <button class="menu-btn" id="closeMenuBtn" aria-label="Fechar Menu">✕</button>
     </div>
 
+    <span class="drawer-section-label">Ferramentas do App</span>
     <button class="drawer-item" id="drawerNewsBtn">
-      <span>📰 Todas as Notícias & Auditoria</span>
+      <span>📰 Todas as Notícias & Leituras</span>
       <span>Abrir →</span>
     </button>
 
@@ -984,22 +1086,48 @@
     </button>
 
     <button class="drawer-item" id="clearCacheBtn">
-      <span>🧹 Forçar Atualização (Limpar Cache)</span>
+      <span>🧹 Atualizar App (Limpar Cache)</span>
       <span>↻</span>
     </button>
 
-    <div style="margin-top:14px; padding-top:12px; border-top:1px solid var(--border);">
-      <strong style="font-size:12px;">🌍 Fuso Horário do Relógio</strong>
-      <select id="timezoneSelect" class="input-field">
-        <option value="auto">Automático do Dispositivo</option>
-        <option value="America/Sao_Paulo">Brasil (Brasília - BRT)</option>
-        <option value="America/New_York">EUA (Nova York - EST)</option>
-        <option value="Europe/Lisbon">Portugal (Lisboa - WET)</option>
-      </select>
+    <span class="drawer-section-label">🌍 Fuso Horário do Relógio</span>
+    <select id="timezoneSelect" class="input-field">
+      <option value="auto">Automático do Dispositivo</option>
+      <option value="America/Sao_Paulo">Brasil (Brasília - BRT)</option>
+      <option value="America/New_York">EUA (Nova York - EST)</option>
+      <option value="Europe/Lisbon">Portugal (Lisboa - WET)</option>
+    </select>
 
-      <div class="help-box" style="margin-top:4px;">
-        <strong>Chaves no Servidor Vercel:</strong> Configure <code>BRAPI_TOKEN</code> e <code>GEMINI_API_KEY</code> nas variáveis de ambiente da Vercel para rodar a triagem completa no backend sem expor chaves no navegador.
-      </div>
+    <span class="drawer-section-label">💬 Contato & Ecossistema CheckPoint</span>
+    <button class="drawer-item" id="openContactBtn">
+      <span>✉️ Fale Conosco / Suporte</span>
+      <span>Abrir →</span>
+    </button>
+
+    <div class="social-grid">
+      <a class="social-chip" href="https://checkpoint-hub.vercel.app" target="_blank" rel="noopener noreferrer">🎮 CheckPoint Hub</a>
+      <a class="social-chip" href="https://www.youtube.com" target="_blank" rel="noopener noreferrer">▶️ YouTube</a>
+      <a class="social-chip" href="https://www.instagram.com" target="_blank" rel="noopener noreferrer">📸 Instagram</a>
+      <a class="social-chip" href="https://x.com" target="_blank" rel="noopener noreferrer">𝕏 Perfil Oficial</a>
+    </div>
+
+    <span class="drawer-section-label">⚖️ Privacidade & Transparência</span>
+    <button class="drawer-item" data-legal="privacy">
+      <span>🔒 Política de Privacidade</span>
+      <span>Ler →</span>
+    </button>
+    <button class="drawer-item" data-legal="terms">
+      <span>📄 Termos de Uso & Isenção</span>
+      <span>Ler →</span>
+    </button>
+    <button class="drawer-item" data-legal="cookies">
+      <span>🍪 Política de Cookies (LGPD)</span>
+      <span>Ler →</span>
+    </button>
+
+    <div class="drawer-footer-note">
+      CheckPoint Invest • Ecossistema CheckPoint<br />
+      Dados de mercado em tempo real • Conteúdo educativo
     </div>
   </aside>
 
@@ -1020,6 +1148,10 @@
       { title: "Fundos Imobiliários mantêm foco em dividendos recorrentes e P/VP", link: "https://news.google.com/search?q=fundos+imobiliarios+B3+hoje&hl=pt-BR&gl=BR&ceid=BR:pt-419" }
     ];
 
+    const FALLBACK_FII_NEWS = [
+      { title: "IFIX e fundos imobiliários acompanham trajetória da Selic e dividendos mensais", link: "https://news.google.com/search?q=IFIX+fundos+imobiliarios+hoje&hl=pt-BR&gl=BR&ceid=BR:pt-419" }
+    ];
+
     const FALLBACK_CRYPTO_NEWS = [
       { title: "Bitcoin e principais criptomoedas operam sob fluxo global e liquidez 24/7", link: "https://news.google.com/search?q=Bitcoin+criptomoedas+hoje&hl=pt-BR&gl=BR&ceid=BR:pt-419" }
     ];
@@ -1035,6 +1167,40 @@
       { symbol: 'HGLG11', name: 'Pátria Logística FII', segment: 'Logística', price: 151.10, changePct: 0.35, vp: 155.80, pvp: 0.97, dy12m: 8.8, baseScore: 86, finalScore: 87, verdict: 'Desconto Patrimonial', summary: 'Galpões logísticos AAA com baixa vacância e negociado com leve desconto patrimonial.' },
       { symbol: 'KNCR11', name: 'Kinea Rendimentos Imob.', segment: 'Papel (CDI)', price: 102.40, changePct: 0.22, vp: 101.40, pvp: 1.01, dy12m: 11.4, baseScore: 85, finalScore: 86, verdict: 'Preço Justo + Renda', summary: 'Carteira pulverizada em CRIs indexados ao CDI com excelente proteção contra juros altos.' }
     ];
+
+    const LEGAL_TEXTS = {
+      privacy: {
+        title: '🔒 Política de Privacidade',
+        html: `
+          <div class="legal-prose">
+            <p><strong>1. Dados Coletados:</strong> O CheckPoint Invest não exige cadastro obrigatório nem coleta dados bancários, senhas de corretoras ou CPF para navegação aberta.</p>
+            <p><strong>2. Preferências Locais:</strong> Configurações como tema escuro, fuso horário e resultado do quiz educativo são armazenadas exclusivamente no navegador do seu dispositivo (<em>LocalStorage</em>).</p>
+            <p><strong>3. Serviços de Terceiros e Anúncios:</strong> Podemos utilizar serviços de análise de tráfego e redes de publicidade (como Google AdSense) que utilizam cookies para exibir anúncios relevantes conforme as diretrizes da LGPD.</p>
+            <p><strong>4. Seus Direitos:</strong> Você pode limpar os dados armazenados a qualquer momento pelo botão "Limpar Cache" no menu ou pelas configurações do seu navegador.</p>
+          </div>
+        `
+      },
+      terms: {
+        title: '📄 Termos de Uso & Isenção de Responsabilidade',
+        html: `
+          <div class="legal-prose">
+            <p><strong>1. Caráter Exclusivamente Educativo:</strong> Todas as pontuações, indicadores técnicos, faixas de entrada, alvos e notícias exibidos no CheckPoint Invest têm finalidade estritamente informativa e educacional.</p>
+            <p><strong>2. Ausência de Recomendação:</strong> O aplicativo não constitui casa de análise, consultoria de valores mobiliários (CVM) ou recomendação de compra/venda de ações, FIIs, contratos futuros ou criptoativos.</p>
+            <p><strong>3. Riscos de Mercado:</strong> Operações em renda variável e Day Trade envolvem alto risco de perda financeira. Rentabilidade passada ou projeções técnicas não garantem resultados futuros.</p>
+          </div>
+        `
+      },
+      cookies: {
+        title: '🍪 Política de Cookies (LGPD)',
+        html: `
+          <div class="legal-prose">
+            <p><strong>1. O que são Cookies:</strong> São pequenos arquivos ou registros locais usados para lembrar suas escolhas e melhorar a velocidade de carregamento do aplicativo.</p>
+            <p><strong>2. Cookies Essenciais:</strong> Utilizados para manter seu tema visual (claro/escuro), fuso horário selecionado e funcionamento offline do PWA.</p>
+            <p><strong>3. Cookies de Publicidade e Métricas:</strong> Parceiros de publicidade podem usar cookies para limitar a repetição de anúncios e medir desempenho, sempre respeitando as políticas de privacidade vigentes.</p>
+          </div>
+        `
+      }
+    };
 
     const state = {
       activeTab: 'acoes',
@@ -1055,10 +1221,10 @@
       b3DayTrade: [],
       cryptoDayTrade: [],
       liveNews: FALLBACK_NEWS,
-      fiiNews: FALLBACK_NEWS,
+      fiiNews: FALLBACK_FII_NEWS,
       cryptoNews: FALLBACK_CRYPTO_NEWS,
-      engineLabel: 'Aguardando /api/radar',
-      fiiEngineLabel: 'Aguardando /api/radar',
+      engineLabel: 'Radar B3 Ativo',
+      fiiEngineLabel: 'Radar FIIs Ativo',
       modeLabel: 'B3',
       apiLive: false,
       lastSync: '--:--:--'
@@ -1084,6 +1250,20 @@
       localStorage.setItem('cp_dark', state.darkMode ? '1' : '0');
       applyTheme();
     });
+
+    function initCookieConsent() {
+      const banner = document.getElementById('cookieBanner');
+      if (!localStorage.getItem('cp_cookies_accepted')) {
+        banner.classList.remove('hidden');
+      }
+      document.getElementById('acceptCookiesBtn').addEventListener('click', () => {
+        localStorage.setItem('cp_cookies_accepted', '1');
+        banner.classList.add('hidden');
+      });
+      document.getElementById('cookieDetailsBtn').addEventListener('click', () => {
+        openLegalModal('cookies');
+      });
+    }
 
     document.querySelectorAll('.nav-item').forEach(btn => {
       btn.addEventListener('click', () => {
@@ -1115,6 +1295,44 @@
     });
 
     document.getElementById('openNewsAuditBtn').addEventListener('click', openNewsAuditModal);
+
+    function openLegalModal(type) {
+      closeDrawer();
+      const doc = LEGAL_TEXTS[type] || LEGAL_TEXTS.privacy;
+      document.getElementById('modalHeaderTitle').textContent = doc.title;
+      document.getElementById('quizBody').innerHTML = `
+        ${doc.html}
+        <button class="quiz-cta" id="closeLegalDoneBtn" style="margin-top:10px;">Entendi</button>
+      `;
+      document.getElementById('closeLegalDoneBtn').addEventListener('click', () => {
+        quizModal.classList.remove('open');
+      });
+      quizModal.classList.add('open');
+    }
+
+    document.querySelectorAll('[data-legal]').forEach(btn => {
+      btn.addEventListener('click', () => openLegalModal(btn.dataset.legal));
+    });
+
+    document.getElementById('openContactBtn').addEventListener('click', () => {
+      closeDrawer();
+      document.getElementById('modalHeaderTitle').textContent = '✉️ Contato & Parcerias';
+      document.getElementById('quizBody').innerHTML = `
+        <div class="legal-prose">
+          <p>Dúvidas, sugestões de novos recursos, parcerias comerciais ou suporte técnico no <strong>CheckPoint Invest</strong>:</p>
+        </div>
+        <div class="asset-card">
+          <div class="ticker-name">📧 E-mail Comercial & Suporte</div>
+          <p class="reason-text" style="margin-top:4px;">contato@checkpointgames.com.br</p>
+        </div>
+        <div class="asset-card">
+          <div class="ticker-name">🌐 Portal Oficial</div>
+          <p class="reason-text" style="margin-top:4px;">Ecossistema CheckPoint • B3, FIIs e Cripto em Tempo Real</p>
+        </div>
+        <a class="quiz-cta" href="mailto:contato@checkpointgames.com.br?subject=Contato%20CheckPoint%20Invest" style="text-decoration:none;">Enviar E-mail Agora</a>
+      `;
+      quizModal.classList.add('open');
+    });
 
     document.getElementById('clearCacheBtn').addEventListener('click', async () => {
       try {
@@ -1190,7 +1408,8 @@
         return `<a class="news-link" href="${searchUrl}" target="_blank" rel="noopener noreferrer">📰 ${title} ↗</a>`;
       }).join('');
 
-      document.getElementById('openNewsAuditBtn').textContent = `📰 Ver Leituras (${state.liveNews.length})`;
+      const totalNews = state.liveNews.length + state.fiiNews.length + state.cryptoNews.length;
+      document.getElementById('openNewsAuditBtn').textContent = `📰 Ver Leituras (${totalNews})`;
     }
 
     async function fetchRadarBackend() {
@@ -1198,8 +1417,8 @@
       const engineBadge = document.getElementById('aiEngineBadge');
       const fiiSyncStatus = document.getElementById('fiiSyncStatus');
       const fiiEngineBadge = document.getElementById('fiiEngineBadge');
-      syncStatus.textContent = '📡 Consultando /api/radar...';
-      if (fiiSyncStatus) fiiSyncStatus.textContent = '📡 Consultando FIIs na B3...';
+      syncStatus.textContent = '📡 Atualizando radar B3...';
+      if (fiiSyncStatus) fiiSyncStatus.textContent = '📡 Atualizando FIIs na B3...';
 
       try {
         const res = await fetchWithTimeout('/api/radar', { cache: 'no-store' }, 15000);
@@ -1261,10 +1480,10 @@
         if (fiiEngineBadge) fiiEngineBadge.textContent = `⚡ ${state.fiiEngineLabel}`;
         if (fiiSyncStatus) fiiSyncStatus.textContent = `Base ${data.fiiCount || state.b3Funds.length} FIIs • Sync ${state.lastSync}`;
       } catch (_) {
-        engineBadge.textContent = '⚡ Modo Local (Sem /api/radar)';
-        syncStatus.textContent = `Fallback B3 • ${state.b3Assets.length} ativos`;
+        engineBadge.textContent = '⚡ Modo Local B3';
+        syncStatus.textContent = `Base Referência • ${state.b3Assets.length} ativos`;
         if (fiiEngineBadge) fiiEngineBadge.textContent = '⚡ Modo Local FIIs';
-        if (fiiSyncStatus) fiiSyncStatus.textContent = `Fallback FIIs • ${state.b3Funds.length} fundos`;
+        if (fiiSyncStatus) fiiSyncStatus.textContent = `Base Referência • ${state.b3Funds.length} fundos`;
       }
 
       applyNewsToTickerAndUI();
@@ -1291,7 +1510,7 @@
         list = list.filter(a => (a.finalScore || a.techScore || 0) >= 85);
         banner.textContent = '🛡️ Filtrando ativos B3 com Score 85+ na triagem técnica e de notícias.';
       } else {
-        banner.textContent = '🇧🇷 Exibindo os ativos da B3 ranqueados pelo motor /api/radar.';
+        banner.textContent = '🇧🇷 Exibindo os ativos da B3 ranqueados pelo motor CheckPoint Invest.';
       }
 
       list = list.slice(0, 10);
@@ -1365,7 +1584,7 @@
         list = list.filter(f => Number(f.pvp || 1) < 1.0);
         if (banner) banner.textContent = '🏷️ Filtrando apenas FIIs negociados abaixo do Valor Patrimonial (P/VP < 1,00).';
       } else {
-        if (banner) banner.textContent = '🏢 Exibindo os 10 fundos imobiliários ranqueados ao vivo pelo motor /api/radar.';
+        if (banner) banner.textContent = '🏢 Exibindo os 10 fundos imobiliários ranqueados ao vivo pelo CheckPoint Invest.';
       }
 
       list = list.slice(0, 10);
@@ -1443,7 +1662,7 @@
           ${state.fiiNews.map(n => {
             const title = typeof n === 'string' ? n : n.title;
             const url = `https://www.google.com/search?q=${encodeURIComponent(title)}&tbm=nws`;
-            return `<a href="${url}" target="_blank" rel="noopener noreferrer" style="display:block;padding:8px;margin-bottom:6px;border-radius:8px;border:1px solid var(--border);background:var(--surface-alt);color:var(--text);text-decoration:none;font-size:12px;font-weight:600;">📰 ${title} <span style="color:var(--primary);">↗</span></a>`;
+            return `<a href="${url}" target="_blank" rel="noopener noreferrer" style="display:block;padding:8px;margin-bottom:6px;border-radius:8px;border:1px solid var(--border);background:var(--surface-alt);color:var(--text);text-decoration:none;font-size:12px;font-weight:600;">🏢 ${title} <span style="color:var(--primary);">↗</span></a>`;
           }).join('')}
         `;
         quizModal.classList.add('open');
@@ -1485,7 +1704,7 @@
 
       const liveTime = new Date().toLocaleTimeString('pt-BR');
       srcLabel.textContent = state.apiLive
-        ? `✅ Cotação API Ao Vivo • Sync ${liveTime}`
+        ? `✅ Cotação Ao Vivo • Sync ${liveTime}`
         : `⚠️ Modo Referência • Sync ${liveTime}`;
       document.getElementById('usdBrlLabel').textContent = `USD/BRL: R$ ${state.livePrices.USDBRL.toFixed(2).replace('.', ',')}`;
 
@@ -1524,7 +1743,7 @@
         target: `${fmtUSD(targetPrice)} (${isShort ? '-' : '+'}${targetMag.toFixed(1).replace('.', ',')}%)`,
         stop: `${fmtUSD(stopPrice)} (${isShort ? '+' : '-'}${stopMag.toFixed(1).replace('.', ',')}%)`,
         reason: isShort
-          ? `Queda nas últimas 24h (${formatChangePct(chg)}) favorece venda a descoberto em repiques curtos com stop acima da entrada.`
+          ? `Queda nas últimas 24h (${formatChangePct(chg)}) favorece venda em repiques curtos com stop acima da entrada.`
           : `Fluxo intradiário em 24h (${formatChangePct(chg)}) favorece compra com controle de risco.`,
         formulaText: `Base 66 | Variação 24h ${formatChangePct(chg)} | Direção ${isShort ? 'Short' : 'Long'}`,
         graphicCriteria: isShort
@@ -1542,7 +1761,7 @@
       if (state.dtFilter === 'CRYPTO') {
         alertEl.innerHTML = '₿ <strong>Modo Cripto 24/7 Ativo:</strong> Top 6 oportunidades entre 10 criptomoedas líquidas com direção LONG/SHORT multi-fator (Range 24h + Fluxo + Notícias).';
       } else if (b3AcoesOpen || b3FutOpen) {
-        alertEl.innerHTML = '🟢 <strong>Pregão B3 Aberto Agora:</strong> Setups intradiários de ações líquidas da B3 e Top Criptos 24/7 com direção LONG/SHORT multi-fator calculados ao vivo.';
+        alertEl.innerHTML = '🟢 <strong>Pregão B3 Aberto Agora:</strong> Setups intradiários de ações líquidas da B3 e Top Criptos 24/7 ranqueados por Score ao vivo.';
       } else {
         alertEl.innerHTML = '🌙 <strong>Pregão B3 Fechado Agora:</strong> Operações em <strong>Cripto 24/7</strong> seguem ativas abaixo, junto com o mapa de observação para a próxima abertura da B3 às 10h.';
       }
@@ -1595,11 +1814,10 @@
 
       let allCards = [...b3Cards, ...cryptoCards].sort((a, b) => (b.score || 0) - (a.score || 0));
       if (state.dtFilter === 'B3') {
-        allCards = b3Cards;
+        allCards = [...b3Cards].sort((a, b) => (b.score || 0) - (a.score || 0));
       } else if (state.dtFilter === 'CRYPTO') {
-        allCards = cryptoCards;
+        allCards = [...cryptoCards].sort((a, b) => (b.score || 0) - (a.score || 0));
       }
-
 
       document.getElementById('dayTradeList').innerHTML = allCards.map((d, idx) => {
         const isShortDir = String(d.dir || '').includes('SHORT');
@@ -1667,6 +1885,19 @@
       const body = document.getElementById('quizBody');
       document.getElementById('modalHeaderTitle').textContent = '📰 Notícias Filtradas pelo Radar';
 
+      const fiiSection = state.fiiNews && state.fiiNews.length > 0
+        ? `
+          <div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--border);">
+            <div style="font-size:12px;font-weight:800;margin-bottom:6px;">🏢 Fundos Imobiliários & IFIX</div>
+            ${state.fiiNews.map(n => {
+              const title = typeof n === 'string' ? n : n.title;
+              const url = `https://www.google.com/search?q=${encodeURIComponent(title)}&tbm=nws`;
+              return `<a href="${url}" target="_blank" rel="noopener noreferrer" style="display:block; padding:8px; margin-bottom:6px; border-radius:8px; border:1px solid var(--border); background:var(--surface-alt); color:var(--text); text-decoration:none; font-size:12px; font-weight:600;">🏢 ${title} <span style="color:var(--primary);">↗</span></a>`;
+            }).join('')}
+          </div>
+        `
+        : '';
+
       const cryptoSection = state.cryptoNews && state.cryptoNews.length > 0
         ? `
           <div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--border);">
@@ -1693,6 +1924,7 @@
             return `<a href="${url}" target="_blank" rel="noopener noreferrer" style="display:block; padding:8px; margin-bottom:6px; border-radius:8px; border:1px solid var(--border); background:var(--surface-alt); color:var(--text); text-decoration:none; font-size:12px; font-weight:600;">📰 ${title} <span style="color:var(--primary);">↗</span></a>`;
           }).join('')}
         </div>
+        ${fiiSection}
         ${cryptoSection}
       `;
 
@@ -1843,6 +2075,7 @@
       syncAll();
     });
 
+    initCookieConsent();
     applyTheme();
     applyNewsToTickerAndUI();
     renderStocks();
