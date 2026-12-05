@@ -5,49 +5,49 @@ const GEMINI_MODELS = [
 ];
 
 const FII_CANDIDATES = [
-  { symbol: 'MXRF11', name: 'Maxi Renda FII', segment: 'Híbrido / Papel', fallbackPrice: 9.65, fallbackVp: 9.75, fallbackDy: 11.8 },
-  { symbol: 'HGLG11', name: 'Pátria Logística FII', segment: 'Logística', fallbackPrice: 151.10, fallbackVp: 155.80, fallbackDy: 8.8 },
-  { symbol: 'KNCR11', name: 'Kinea Rendimentos Imob.', segment: 'Papel (CDI)', fallbackPrice: 102.40, fallbackVp: 101.40, fallbackDy: 11.4 },
-  { symbol: 'XPLG11', name: 'XP Log FII', segment: 'Logística', fallbackPrice: 96.80, fallbackVp: 105.20, fallbackDy: 9.6 },
-  { symbol: 'XPML11', name: 'XP Malls FII', segment: 'Shoppings', fallbackPrice: 103.50, fallbackVp: 110.40, fallbackDy: 9.4 },
-  { symbol: 'VISC11', name: 'Vinci Shopping Centers FII', segment: 'Shoppings', fallbackPrice: 108.20, fallbackVp: 116.50, fallbackDy: 9.2 },
-  { symbol: 'BTLG11', name: 'BTG Pactual Logística FII', segment: 'Logística', fallbackPrice: 98.40, fallbackVp: 102.30, fallbackDy: 9.5 },
-  { symbol: 'HGBS11', name: 'Hedge Brasil Shopping FII', segment: 'Shoppings', fallbackPrice: 198.00, fallbackVp: 215.00, fallbackDy: 9.1 },
-  { symbol: 'TRXF11', name: 'TRX Real Estate FII', segment: 'Renda Urbana', fallbackPrice: 102.90, fallbackVp: 105.40, fallbackDy: 10.6 },
-  { symbol: 'GGRC11', name: 'GGR Covepi Renda FII', segment: 'Logística / Industrial', fallbackPrice: 10.12, fallbackVp: 11.20, fallbackDy: 9.8 },
-  { symbol: 'CPTS11', name: 'Capitânia Securities II', segment: 'Papel / FOF', fallbackPrice: 7.95, fallbackVp: 8.88, fallbackDy: 11.2 },
-  { symbol: 'KNSC11', name: 'Kinea Securities FII', segment: 'Papel (CRI)', fallbackPrice: 8.45, fallbackVp: 8.82, fallbackDy: 11.5 },
-  { symbol: 'SNEL11', name: 'Suno Energias Limpas FII', segment: 'Infraestrutura / Energia', fallbackPrice: 7.42, fallbackVp: 8.45, fallbackDy: 12.1 },
-  { symbol: 'GARE11', name: 'Guardian Real Estate FII', segment: 'Renda Urbana', fallbackPrice: 8.15, fallbackVp: 8.24, fallbackDy: 10.4 },
-  { symbol: 'PVBI11', name: 'VBI Prime Properties FII', segment: 'Lajes Corporativas', fallbackPrice: 84.50, fallbackVp: 103.80, fallbackDy: 8.5 },
-  { symbol: 'JSRE11', name: 'JS Real Estate Multigestão', segment: 'Lajes Corporativas', fallbackPrice: 61.20, fallbackVp: 86.40, fallbackDy: 8.9 },
-  { symbol: 'HSML11', name: 'HSI Malls FII', segment: 'Shoppings', fallbackPrice: 82.90, fallbackVp: 98.60, fallbackDy: 9.7 },
-  { symbol: 'RBRF11', name: 'RBR Alpha Multiestratégia', segment: 'FOF / Híbrido', fallbackPrice: 7.38, fallbackVp: 8.65, fallbackDy: 10.1 },
-  { symbol: 'MCCI11', name: 'Mauá Capital Recebíveis', segment: 'Papel (CRI)', fallbackPrice: 86.40, fallbackVp: 93.20, fallbackDy: 11.0 },
-  { symbol: 'RECR11', name: 'REC Recebíveis Imobiliários', segment: 'Papel (CRI)', fallbackPrice: 82.10, fallbackVp: 89.50, fallbackDy: 10.8 },
-  { symbol: 'IRDM11', name: 'Iridium Recebíveis Imob.', segment: 'Papel (CRI)', fallbackPrice: 68.70, fallbackVp: 79.40, fallbackDy: 10.5 },
-  { symbol: 'VCJR11', name: 'Vectis Juros Reais FII', segment: 'Papel (IPCA+)', fallbackPrice: 85.30, fallbackVp: 94.10, fallbackDy: 10.7 },
-  { symbol: 'ALZR11', name: 'Alianza Trust Renda Imob.', segment: 'Renda Urbana / Atípico', fallbackPrice: 99.80, fallbackVp: 108.90, fallbackDy: 9.3 },
-  { symbol: 'VGHF11', name: 'Valora Hedge Fund FII', segment: 'Híbrido / Papel', fallbackPrice: 8.52, fallbackVp: 9.15, fallbackDy: 11.6 },
-  { symbol: 'LVBI11', name: 'VBI Logística FII', segment: 'Logística', fallbackPrice: 101.60, fallbackVp: 114.20, fallbackDy: 9.0 }
+  { symbol: 'MXRF11', name: 'Maxi Renda FII', segment: 'Híbrido / Papel', fallbackPrice: 9.65, fallbackVp: 9.75, fallbackDy: 11.8, liquidityRank: 25 },
+  { symbol: 'HGLG11', name: 'Pátria Logística FII', segment: 'Logística', fallbackPrice: 151.10, fallbackVp: 155.80, fallbackDy: 8.8, liquidityRank: 24 },
+  { symbol: 'KNCR11', name: 'Kinea Rendimentos Imob.', segment: 'Papel (CDI)', fallbackPrice: 102.40, fallbackVp: 101.40, fallbackDy: 11.4, liquidityRank: 23 },
+  { symbol: 'XPML11', name: 'XP Malls FII', segment: 'Shoppings', fallbackPrice: 103.50, fallbackVp: 110.40, fallbackDy: 9.4, liquidityRank: 22 },
+  { symbol: 'XPLG11', name: 'XP Log FII', segment: 'Logística', fallbackPrice: 96.80, fallbackVp: 105.20, fallbackDy: 9.6, liquidityRank: 21 },
+  { symbol: 'BTLG11', name: 'BTG Pactual Logística FII', segment: 'Logística', fallbackPrice: 98.40, fallbackVp: 102.30, fallbackDy: 9.5, liquidityRank: 20 },
+  { symbol: 'VISC11', name: 'Vinci Shopping Centers FII', segment: 'Shoppings', fallbackPrice: 108.20, fallbackVp: 116.50, fallbackDy: 9.2, liquidityRank: 19 },
+  { symbol: 'CPTS11', name: 'Capitânia Securities II', segment: 'Papel / FOF', fallbackPrice: 7.95, fallbackVp: 8.88, fallbackDy: 11.2, liquidityRank: 18 },
+  { symbol: 'KNSC11', name: 'Kinea Securities FII', segment: 'Papel (CRI)', fallbackPrice: 8.45, fallbackVp: 8.82, fallbackDy: 11.5, liquidityRank: 17 },
+  { symbol: 'TRXF11', name: 'TRX Real Estate FII', segment: 'Renda Urbana', fallbackPrice: 102.90, fallbackVp: 105.40, fallbackDy: 10.6, liquidityRank: 16 },
+  { symbol: 'HGBS11', name: 'Hedge Brasil Shopping FII', segment: 'Shoppings', fallbackPrice: 198.00, fallbackVp: 215.00, fallbackDy: 9.1, liquidityRank: 15 },
+  { symbol: 'VGHF11', name: 'Valora Hedge Fund FII', segment: 'Híbrido / Papel', fallbackPrice: 8.52, fallbackVp: 9.15, fallbackDy: 11.6, liquidityRank: 14 },
+  { symbol: 'GARE11', name: 'Guardian Real Estate FII', segment: 'Renda Urbana', fallbackPrice: 8.15, fallbackVp: 8.24, fallbackDy: 10.4, liquidityRank: 13 },
+  { symbol: 'GGRC11', name: 'GGR Covepi Renda FII', segment: 'Logística / Industrial', fallbackPrice: 10.12, fallbackVp: 11.20, fallbackDy: 9.8, liquidityRank: 12 },
+  { symbol: 'HSML11', name: 'HSI Malls FII', segment: 'Shoppings', fallbackPrice: 82.90, fallbackVp: 98.60, fallbackDy: 9.7, liquidityRank: 11 },
+  { symbol: 'LVBI11', name: 'VBI Logística FII', segment: 'Logística', fallbackPrice: 101.60, fallbackVp: 114.20, fallbackDy: 9.0, liquidityRank: 10 },
+  { symbol: 'PVBI11', name: 'VBI Prime Properties FII', segment: 'Lajes Corporativas', fallbackPrice: 84.50, fallbackVp: 103.80, fallbackDy: 8.5, liquidityRank: 9 },
+  { symbol: 'ALZR11', name: 'Alianza Trust Renda Imob.', segment: 'Renda Urbana / Atípico', fallbackPrice: 99.80, fallbackVp: 108.90, fallbackDy: 9.3, liquidityRank: 8 },
+  { symbol: 'MCCI11', name: 'Mauá Capital Recebíveis', segment: 'Papel (CRI)', fallbackPrice: 86.40, fallbackVp: 93.20, fallbackDy: 11.0, liquidityRank: 7 },
+  { symbol: 'JSRE11', name: 'JS Real Estate Multigestão', segment: 'Lajes Corporativas', fallbackPrice: 61.20, fallbackVp: 86.40, fallbackDy: 8.9, liquidityRank: 6 },
+  { symbol: 'RBRF11', name: 'RBR Alpha Multiestratégia', segment: 'FOF / Híbrido', fallbackPrice: 7.38, fallbackVp: 8.65, fallbackDy: 10.1, liquidityRank: 5 },
+  { symbol: 'RECR11', name: 'REC Recebíveis Imobiliários', segment: 'Papel (CRI)', fallbackPrice: 82.10, fallbackVp: 89.50, fallbackDy: 10.8, liquidityRank: 4 },
+  { symbol: 'VCJR11', name: 'Vectis Juros Reais FII', segment: 'Papel (IPCA+)', fallbackPrice: 85.30, fallbackVp: 94.10, fallbackDy: 10.7, liquidityRank: 3 },
+  { symbol: 'IRDM11', name: 'Iridium Recebíveis Imob.', segment: 'Papel (CRI)', fallbackPrice: 68.70, fallbackVp: 79.40, fallbackDy: 10.5, liquidityRank: 2 },
+  { symbol: 'SNEL11', name: 'Suno Energias Limpas FII', segment: 'Infraestrutura / Energia', fallbackPrice: 7.42, fallbackVp: 8.45, fallbackDy: 12.1, liquidityRank: 1 }
 ];
 
 const STOCK_FALLBACK_LIST = [
-  { symbol: 'VALE3', name: 'VALE S.A.', price: 58.40, changePct: 1.13 },
-  { symbol: 'PETR4', name: 'PETROBRAS PN', price: 41.78, changePct: 0.94 },
-  { symbol: 'WEGE3', name: 'WEG S.A.', price: 49.59, changePct: 1.31 },
-  { symbol: 'ITUB4', name: 'ITAU UNIBANCO PN', price: 36.45, changePct: 0.72 },
-  { symbol: 'BBAS3', name: 'BANCO DO BRASIL ON', price: 28.90, changePct: 0.65 },
-  { symbol: 'BBDC4', name: 'BRADESCO PN', price: 14.82, changePct: -0.45 },
-  { symbol: 'ABEV3', name: 'AMBEV S.A.', price: 12.64, changePct: 0.48 },
-  { symbol: 'PRIO3', name: 'PETRORIO ON', price: 44.15, changePct: 1.85 },
-  { symbol: 'B3SA3', name: 'B3 S.A.', price: 11.95, changePct: 0.84 },
-  { symbol: 'RENT3', name: 'LOCALIZA ON', price: 42.30, changePct: 1.12 },
-  { symbol: 'EQTL3', name: 'EQUATORIAL ON', price: 34.10, changePct: 0.52 },
-  { symbol: 'SUZB3', name: 'SUZANO ON', price: 59.80, changePct: -0.60 },
-  { symbol: 'GGBR4', name: 'GERDAU PN', price: 19.45, changePct: 0.98 },
-  { symbol: 'VBBR3', name: 'VIBRA ENERGIA ON', price: 23.70, changePct: 0.76 },
-  { symbol: 'RDOR3', name: 'REDE DOR ON', price: 29.85, changePct: 0.41 }
+  { symbol: 'VALE3', name: 'VALE S.A.', price: 58.40, changePct: 1.13, volume: 28000000, marketCap: 260000000000 },
+  { symbol: 'PETR4', name: 'PETROBRAS PN', price: 41.78, changePct: 0.94, volume: 35000000, marketCap: 530000000000 },
+  { symbol: 'ITUB4', name: 'ITAU UNIBANCO PN', price: 36.45, changePct: 0.72, volume: 24000000, marketCap: 350000000000 },
+  { symbol: 'WEGE3', name: 'WEG S.A.', price: 49.59, changePct: 1.31, volume: 9000000, marketCap: 205000000000 },
+  { symbol: 'BBAS3', name: 'BANCO DO BRASIL ON', price: 28.90, changePct: 0.65, volume: 18000000, marketCap: 165000000000 },
+  { symbol: 'BBDC4', name: 'BRADESCO PN', price: 14.82, changePct: -0.45, volume: 29000000, marketCap: 150000000000 },
+  { symbol: 'ABEV3', name: 'AMBEV S.A.', price: 12.64, changePct: 0.48, volume: 22000000, marketCap: 198000000000 },
+  { symbol: 'B3SA3', name: 'B3 S.A.', price: 11.95, changePct: 0.84, volume: 31000000, marketCap: 66000000000 },
+  { symbol: 'PRIO3', name: 'PETRORIO ON', price: 44.15, changePct: 1.85, volume: 11000000, marketCap: 39000000000 },
+  { symbol: 'RENT3', name: 'LOCALIZA ON', price: 42.30, changePct: 1.12, volume: 8500000, marketCap: 45000000000 },
+  { symbol: 'EQTL3', name: 'EQUATORIAL ON', price: 34.10, changePct: 0.52, volume: 6500000, marketCap: 42000000000 },
+  { symbol: 'SUZB3', name: 'SUZANO ON', price: 59.80, changePct: -0.60, volume: 5800000, marketCap: 76000000000 },
+  { symbol: 'GGBR4', name: 'GERDAU PN', price: 19.45, changePct: 0.98, volume: 10500000, marketCap: 38000000000 },
+  { symbol: 'VBBR3', name: 'VIBRA ENERGIA ON', price: 23.70, changePct: 0.76, volume: 7200000, marketCap: 26000000000 },
+  { symbol: 'RDOR3', name: 'REDE DOR ON', price: 29.85, changePct: 0.41, volume: 5400000, marketCap: 68000000000 }
 ];
 
 const CRYPTO_UNIVERSE = [
@@ -125,6 +125,19 @@ async function fetchGoogleRssHeadlines(query, fallbackList) {
   }
 }
 
+function compareByScoreThenLiquidity(a, b, scoreKey = 'finalScore') {
+  const scoreDiff = Number(b[scoreKey] || 0) - Number(a[scoreKey] || 0);
+  if (scoreDiff !== 0) return scoreDiff;
+
+  const volDiff = Number(b.volume || 0) - Number(a.volume || 0);
+  if (volDiff !== 0) return volDiff;
+
+  const capDiff = Number(b.marketCap || b.liquidityRank || 0) - Number(a.marketCap || a.liquidityRank || 0);
+  if (capDiff !== 0) return capDiff;
+
+  return String(a.symbol || '').localeCompare(String(b.symbol || ''));
+}
+
 function computeTechnicalIndicators(price, changePct) {
   const safePrice = Math.max(0.01, Number(price || 0));
   const chg = Number(changePct || 0);
@@ -157,6 +170,8 @@ function evaluateStockCandidate(raw, headlines) {
   const name = raw.name || raw.shortName || symbol;
   const price = Number(raw.close || raw.regularMarketPrice || raw.price || 0);
   const changePct = Number(raw.change ?? raw.regularMarketChangePercent ?? raw.changePct ?? 0);
+  const volume = Number(raw.volume || 0);
+  const marketCap = Number(raw.market_cap || raw.marketCap || 0);
   const { rsi14, sma20, sma50, rangePos } = computeTechnicalIndicators(price, changePct);
 
   let baseScore = 71;
@@ -220,6 +235,8 @@ function evaluateStockCandidate(raw, headlines) {
     name,
     price,
     changePct,
+    volume,
+    marketCap,
     rsi14,
     sma20,
     sma50,
@@ -243,6 +260,8 @@ function evaluateFiiCandidate(item, headlines) {
   const pvp = Number((price / vp).toFixed(2));
   const dy12m = Number(item.dy12m ?? item.fallbackDy ?? 9.5);
   const changePct = Number(item.changePct || 0);
+  const volume = Number(item.volume || 0);
+  const liquidityRank = Number(item.liquidityRank || 0);
 
   let baseScore = 70;
   const parts = ['Base 70'];
@@ -297,6 +316,8 @@ function evaluateFiiCandidate(item, headlines) {
     segment: item.segment,
     price,
     changePct,
+    volume,
+    liquidityRank,
     vp,
     pvp,
     dy12m,
@@ -352,6 +373,7 @@ async function fetchStocksAndFiisFromBrapi(token, stockHeadlines, fiiHeadlines) 
         ...fii,
         price: Number(live.close || fii.fallbackPrice),
         changePct: Number(live.change ?? 0),
+        volume: Number(live.volume || 0),
         vp: fii.fallbackVp,
         dy12m: fii.fallbackDy
       },
@@ -400,15 +422,15 @@ function applyAiAdjustmentsToList(candidates, aiItems, targetCount) {
     };
   });
 
-  enriched.sort((a, b) => b.finalScore - a.finalScore);
+  enriched.sort((a, b) => compareByScoreThenLiquidity(a, b, 'finalScore'));
   return enriched.slice(0, targetCount);
 }
 
 async function runCombinedGeminiRanking(topStocks15, topFiis12, stockHeadlines, fiiHeadlines, cryptoHeadlines) {
   const apiKey = process.env.GEMINI_API_KEY;
   const fallbackResult = {
-    topStocks10: topStocks15.slice(0, 10),
-    topFiis10: topFiis12.slice(0, 10),
+    topStocks10: [...topStocks15].sort((a, b) => compareByScoreThenLiquidity(a, b, 'finalScore')).slice(0, 10),
+    topFiis10: [...topFiis12].sort((a, b) => compareByScoreThenLiquidity(a, b, 'finalScore')).slice(0, 10),
     cryptoNotes: {},
     engineUsed: 'Triagem Técnica + Notícias'
   };
@@ -427,268 +449,4 @@ async function runCombinedGeminiRanking(topStocks15, topFiis12, stockHeadlines, 
     s: f.symbol,
     pvp: f.pvp,
     dy: f.dy12m,
-    b: f.baseScore
-  }));
-
-  const prompt = [
-    'Você é analista do CheckPoint Invest. Ajuste o score das 10 AÇÕES B3 e dos 10 FIIs cruzando indicadores e manchetes.',
-    'Para cada ativo, defina "d" (inteiro entre -4 e +4, variando conforme risco/oportunidade real, evite deixar todos em 0), "v" (veredito curto), "m" (resumo 1 frase) e "r" (motivo do ajuste IA).',
-    'Inclua também "dt" com notas curtas de Day Trade para BTC, ETH e SOL.',
-    'Responda APENAS JSON válido: {"acoes":[{"s":"","d":0,"v":"","m":"","r":""}],"fiis":[{"s":"","d":0,"v":"","m":"","r":""}],"dt":{"BTC":"","ETH":"","SOL":""}}',
-    'MANCHETES_B3:', JSON.stringify(stockHeadlines.slice(0, 4)),
-    'ACOES:', JSON.stringify(compactStocks),
-    'MANCHETES_FIIS:', JSON.stringify(fiiHeadlines.slice(0, 4)),
-    'FIIS:', JSON.stringify(compactFiis),
-    'MANCHETES_CRIPTO:', JSON.stringify(cryptoHeadlines.slice(0, 3))
-  ].join('\n');
-
-  for (const modelName of GEMINI_MODELS) {
-    try {
-      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${encodeURIComponent(apiKey)}`;
-      const res = await fetchWithTimeout(
-        endpoint,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            contents: [{ parts: [{ text: prompt }] }],
-            generationConfig: {
-              temperature: 0.25
-            }
-          })
-        },
-        6200
-      );
-
-      if (!res.ok) continue;
-
-      const payload = await res.json();
-      const rawText = payload?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-      const jsonMatch = rawText.match(/\{[\s\S]*\}/);
-      if (!jsonMatch) continue;
-
-      const parsed = JSON.parse(jsonMatch[0]);
-      const normAcoes = (parsed.acoes || []).map(x => ({
-        symbol: x.s,
-        delta: x.d,
-        verdict: x.v,
-        summary: x.m,
-        reason: x.r
-      }));
-      const normFiis = (parsed.fiis || []).map(x => ({
-        symbol: x.s,
-        delta: x.d,
-        verdict: x.v,
-        summary: x.m,
-        reason: x.r
-      }));
-
-      if (normAcoes.length === 0 && normFiis.length === 0) continue;
-
-      return {
-        topStocks10: applyAiAdjustmentsToList(topStocks15, normAcoes, 10),
-        topFiis10: applyAiAdjustmentsToList(topFiis12, normFiis, 10),
-        cryptoNotes: parsed.dt && typeof parsed.dt === 'object' ? parsed.dt : {},
-        engineUsed: `IA (${modelName})`
-      };
-    } catch (_) {
-      continue;
-    }
-  }
-
-  return fallbackResult;
-}
-
-function buildDayTradeSetups(topStocks, cryptoQuotes, cryptoHeadlines, cryptoNotes) {
-  const b3Setups = topStocks.slice(0, 6).map(stock => {
-    const price = Math.max(0.5, Number(stock.price || 10));
-    const chg = Number(stock.changePct || 0);
-    const rsi = Number(stock.rsi14 || 52);
-    const rangePos = Number(stock.rangePos || 55);
-    const isShort = chg < -0.9 || rsi > 68;
-    const direction = isShort ? 'VENDA (SHORT)' : 'COMPRA (LONG)';
-    const targetPctNum = Math.abs(chg) >= 1.5 ? 2.1 : 1.7;
-    const stopPctNum = 0.9;
-
-    const entryLow = Number((price * (isShort ? 0.999 : 0.997)).toFixed(2));
-    const entryHigh = Number((price * (isShort ? 1.002 : 1.002)).toFixed(2));
-    const targetPrice = Number((price * (isShort ? (1 - targetPctNum / 100) : (1 + targetPctNum / 100))).toFixed(2));
-    const stopPrice = Number((price * (isShort ? (1 + stopPctNum / 100) : (1 - stopPctNum / 100))).toFixed(2));
-
-    const aiDelta = Number(stock.breakdown?.aiDelta ?? 0);
-    const dtBase = Math.max(68, Math.min(92, Number(stock.baseScore || 78) - 2));
-    const dtFinal = Math.max(70, Math.min(97, dtBase + aiDelta));
-    const deltaTag = aiDelta >= 0 ? `+${aiDelta}` : `${aiDelta}`;
-
-    return {
-      symbol: stock.symbol,
-      name: `${stock.name} (${chg >= 0 ? '+' : ''}${chg.toFixed(2)}% • Range ${rangePos}%)`,
-      price,
-      changePct: chg,
-      rsi14: rsi,
-      direction,
-      finalScore: dtFinal,
-      entryLow,
-      entryHigh,
-      targetPrice,
-      targetPct: `${isShort ? '-' : '+'}${targetPctNum.toFixed(1).replace('.', ',')}%`,
-      stopPrice,
-      stopPct: `${isShort ? '+' : '-'}${stopPctNum.toFixed(1).replace('.', ',')}%`,
-      trigger: isShort
-        ? `Confluência vendedora: variação de ${chg.toFixed(2)}%, posição a ${rangePos}% do range diário e RSI(${rsi}) favorecem venda em repiques curtos.`
-        : `Confluência compradora: fluxo de ${chg >= 0 ? '+' : ''}${chg.toFixed(2)}%, posição a ${rangePos}% do range diário e RSI(${rsi}) sustentam continuação intradiária.`,
-      riskReward: `1 : ${(targetPctNum / stopPctNum).toFixed(1).replace('.', ',')}`,
-      breakdown: {
-        formulaText: `Base ${dtBase} | RSI(${rsi}) + Range ${rangePos}% | Ajuste IA (${deltaTag} pts) → ${dtFinal}/100`,
-        graphicCriteria: isShort
-          ? `Leitura de SHORT acionada por pressão vendedora e perda de força na região superior do range (${rangePos}%).`
-          : `Leitura de LONG acionada por sustentação acima das médias curtas e tração no range intradiário (${rangePos}%).`,
-        aiReason: stock.breakdown?.aiReason || null,
-        matchedHeadline: stock.breakdown?.matchedHeadline || null
-      }
-    };
-  });
-
-  const cryptoSetups = cryptoQuotes.slice(0, 6).map((cq, index) => {
-    const price = Math.max(0.0001, Number(cq.price || 1));
-    const chg = Number(cq.changePct24h || 0);
-    const isShort = chg < -0.5;
-    const direction = isShort ? 'VENDA (SHORT)' : 'COMPRA (LONG)';
-    const rangePos = Math.max(12, Math.min(92, Math.round(50 + chg * 2.2)));
-    const targetPctNum = Math.abs(chg) >= 3.0 ? 2.5 : 2.1;
-    const stopPctNum = 1.1;
-
-    const entryLow = price * (isShort ? 0.999 : 0.997);
-    const entryHigh = price * (isShort ? 1.003 : 1.002);
-    const targetPrice = price * (isShort ? (1 - targetPctNum / 100) : (1 + targetPctNum / 100));
-    const stopPrice = price * (isShort ? (1 + stopPctNum / 100) : (1 - stopPctNum / 100));
-
-    const dtBase = Math.max(74, 88 - index * 2);
-    const aiNote = cryptoNotes && cryptoNotes[cq.code] ? String(cryptoNotes[cq.code]).trim() : null;
-    const aiDelta = aiNote ? (isShort ? 1 : 2) : 0;
-    const dtFinal = Math.min(96, dtBase + aiDelta);
-    const headline = cryptoHeadlines[index % cryptoHeadlines.length] || null;
-
-    return {
-      symbol: cq.pair,
-      name: `${cq.name} (Cripto 24/7 • ${chg >= 0 ? '+' : ''}${chg.toFixed(2)}% 24h • Range ${rangePos}%)`,
-      price,
-      changePct: chg,
-      direction,
-      finalScore: dtFinal,
-      entryLow,
-      entryHigh,
-      targetPrice,
-      targetPct: `${isShort ? '-' : '+'}${targetPctNum.toFixed(1).replace('.', ',')}%`,
-      stopPrice,
-      stopPct: `${isShort ? '+' : '-'}${stopPctNum.toFixed(1).replace('.', ',')}%`,
-      trigger: isShort
-        ? `Confluência vendedora: variação 24h de ${chg.toFixed(2)}%, cotação a ${rangePos}% do range diário e pressão de fluxo favorecem venda em repiques curtos.`
-        : `Confluência compradora: variação 24h de +${chg.toFixed(2)}%, cotação a ${rangePos}% do range diário e fluxo 24/7 favorecem continuação.`,
-      riskReward: `1 : ${(targetPctNum / stopPctNum).toFixed(1).replace('.', ',')}`,
-      breakdown: {
-        formulaText: `Base ${dtBase} | Range 24h (${rangePos}%) + Fluxo ${chg >= 0 ? '+' : ''}${chg.toFixed(1)}% | Ajuste IA (+${aiDelta} pts) → ${dtFinal}/100`,
-        graphicCriteria: isShort
-          ? `Variação 24h negativa (${chg.toFixed(2)}%) e perda de suporte intradiário mantêm viés de SHORT.`
-          : `Variação 24h positiva (+${chg.toFixed(2)}%) e defesa de fundo intradiário sustentam viés de LONG.`,
-        aiReason: aiNote || 'Fluxo contínuo 24/7 monitorado pelo radar multi-fator.',
-        matchedHeadline: headline
-      }
-    };
-  });
-
-  return { b3Setups, cryptoSetups };
-}
-
-async function fetchCryptoQuotes() {
-  try {
-    const ids = CRYPTO_UNIVERSE.map(c => c.id).join(',');
-    const url = `https://api.coingecko.com/api/v3/simple/price?ids=${encodeURIComponent(ids)}&vs_currencies=usd&include_24hr_change=true`;
-    const res = await fetchWithTimeout(url, {}, 3500);
-    if (res.ok) {
-      const data = await res.json();
-      return CRYPTO_UNIVERSE.map(c => {
-        const entry = data[c.id] || {};
-        return {
-          code: c.code,
-          pair: c.pair,
-          name: c.name,
-          price: Number(entry.usd || c.fallbackPrice),
-          changePct24h: Number(entry.usd_24h_change ?? c.fallbackChg)
-        };
-      });
-    }
-  } catch (_) {}
-
-  return CRYPTO_UNIVERSE.map(c => ({
-    code: c.code,
-    pair: c.pair,
-    name: c.name,
-    price: c.fallbackPrice,
-    changePct24h: c.fallbackChg
-  }));
-}
-
-export default async function handler(req, res) {
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
-  res.setHeader('Cache-Control', 'no-store');
-
-  if (req.method === 'OPTIONS') {
-    return res.status(200).end();
-  }
-
-  const brapiToken = process.env.BRAPI_TOKEN || '';
-
-  const [headlines, fiiHeadlines, cryptoHeadlines, cryptoQuotes] = await Promise.all([
-    fetchGoogleRssHeadlines('Ibovespa B3 acoes mercado financeiro hoje', FALLBACK_HEADLINES),
-    fetchGoogleRssHeadlines('fundos imobiliarios IFIX FIIs dividendos B3 hoje', FALLBACK_FII_HEADLINES),
-    fetchGoogleRssHeadlines('Bitcoin criptomoedas mercado cripto hoje', FALLBACK_CRYPTO_HEADLINES),
-    fetchCryptoQuotes()
-  ]);
-
-  const { evaluatedStocks, evaluatedFiis } = await fetchStocksAndFiisFromBrapi(
-    brapiToken,
-    headlines,
-    fiiHeadlines
-  );
-
-  const top15Stocks = [...evaluatedStocks]
-    .sort((a, b) => b.baseScore - a.baseScore)
-    .slice(0, 15);
-
-  const top12Fiis = [...evaluatedFiis]
-    .sort((a, b) => b.baseScore - a.baseScore)
-    .slice(0, 12);
-
-  const aiResult = await runCombinedGeminiRanking(
-    top15Stocks,
-    top12Fiis,
-    headlines,
-    fiiHeadlines,
-    cryptoHeadlines
-  );
-
-  const { b3Setups, cryptoSetups } = buildDayTradeSetups(
-    aiResult.topStocks10,
-    cryptoQuotes,
-    cryptoHeadlines,
-    aiResult.cryptoNotes
-  );
-
-  return res.status(200).json({
-    updatedAt: new Date().toISOString(),
-    engine: aiResult.engineUsed,
-    fiiEngine: aiResult.engineUsed,
-    mode: `${aiResult.engineUsed} (${evaluatedStocks.length} → 15 → Top 10)`,
-    fiiCount: evaluatedFiis.length,
-    assets: aiResult.topStocks10,
-    funds: aiResult.topFiis10,
-    dayTrade: b3Setups,
-    cryptoDayTrade: cryptoSetups,
-    cryptoQuotes,
-    headlines,
-    fiiHeadlines,
-    cryptoHeadlines
-  });
-}
+    b: f.baseScor
