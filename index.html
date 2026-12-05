@@ -1593,12 +1593,13 @@
             buildLocalCryptoFallbackCard('ETH / USDT', 'Ethereum (Cripto 24/7)', state.livePrices.ETH, state.livePrices.ETH_CHG)
           ];
 
-      let allCards = b3AcoesOpen ? [...b3Cards, ...cryptoCards] : [...cryptoCards, ...b3Cards];
+      let allCards = [...b3Cards, ...cryptoCards].sort((a, b) => (b.score || 0) - (a.score || 0));
       if (state.dtFilter === 'B3') {
         allCards = b3Cards;
       } else if (state.dtFilter === 'CRYPTO') {
         allCards = cryptoCards;
       }
+
 
       document.getElementById('dayTradeList').innerHTML = allCards.map((d, idx) => {
         const isShortDir = String(d.dir || '').includes('SHORT');
