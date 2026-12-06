@@ -3,14 +3,13 @@ const GEMINI_MODELS = [
   'gemini-2.5-flash-lite'
 ];
 
-// Memória de instância (persiste enquanto o container da Vercel estiver quente)
 let lastRadarSnapshot = {
   timestamp: 0,
   fingerprint: '',
-  stockAdjustments: new Map(), // symbol -> { delta, verdict, summary, reason }
-  fiiAdjustments: new Map(),   // symbol -> { delta, verdict, summary, reason }
-  previousStockOrder: [],      // ['WEGE3', 'ABEV3', ...]
-  previousFiiOrder: [],        // ['MXRF11', 'HGLG11', ...]
+  stockAdjustments: new Map(),
+  fiiAdjustments: new Map(),
+  previousStockOrder: [],
+  previousFiiOrder: [],
   payload: null
 };
 
@@ -135,7 +134,6 @@ async function fetchGoogleRssHeadlines(query, fallbackList) {
   }
 }
 
-// Desempate por giro financeiro real (Preço x Volume) + Market Cap / Liquidez
 function compareByScoreThenLiquidity(a, b, scoreKey = 'finalScore') {
   const scoreDiff = Number(b[scoreKey] || 0) - Number(a[scoreKey] || 0);
   if (scoreDiff !== 0) return scoreDiff;
@@ -150,7 +148,6 @@ function compareByScoreThenLiquidity(a, b, scoreKey = 'finalScore') {
   return String(a.symbol || '').localeCompare(String(b.symbol || ''));
 }
 
-// Histerese: mantém a ordem anterior se a diferença de pontuação for pequena (< 2 pts)
 function applyHysteresisOrder(items, previousOrder, scoreKey = 'finalScore') {
   const sorted = [...items].sort((a, b) => compareByScoreThenLiquidity(a, b, scoreKey));
   if (!Array.isArray(previousOrder) || previousOrder.length === 0) {
@@ -170,7 +167,6 @@ function applyHysteresisOrder(items, previousOrder, scoreKey = 'finalScore') {
       const idxCurr = prevIndex.has(curr.symbol) ? prevIndex.get(curr.symbol) : 999;
       const idxNext = prevIndex.has(next.symbol) ? prevIndex.get(next.symbol) : 999;
 
-      // Se 'next' estava melhor posicionado antes e a vantagem de 'curr' é de apenas 1 ponto, preserva a estabilidade
       if (idxNext < idxCurr && (curr[scoreKey] - next[scoreKey]) <= 1) {
         sorted[i] = next;
         sorted[i + 1] = curr;
@@ -221,7 +217,7 @@ function evaluateStockCandidate(raw, headlines) {
   let baseScore = 71;
   const parts = ['Base 71'];
 
-  if (rsi14 >= 45 && rsi14 <= 64) {
+  if (rsi14 >= 45 && rsi14 <= 62) {
     baseScore += 7;
     parts.push(`RSI ${rsi14} (+7)`);
   } else if (rsi14 < 36) {
@@ -246,13 +242,26 @@ function evaluateStockCandidate(raw, headlines) {
     parts.push('Abaixo MM20 (-3)');
   }
 
-  if (changePct >= 0.4 && changePct <= 4.5) {
-    const bonus = changePct >= 1.2 ? 4 : 2;
+  // Controle de segurança: favorece tendência saudável (0,3% a 3,2%) e penaliza papéis muito baratos/voláteis
+  if (changePct >= 0.3 && changePct <= 3.2) {
+    const bonus = changePct >= 1.0 ? 4 : 2;
     baseScore += bonus;
-    parts.push(`Fluxo +${changePct.toFixed(1)}% (+${bonus})`);
+    parts.push(`Fluxo saudável +${changePct.toFixed(1)}% (+${bonus})`);
+  } else if (changePct > 3.2) {
+    baseScore -= 2;
+    parts.push(`Volatilidade alta +${changePct.toFixed(1)}% (-2)`);
   } else if (changePct < -2.5) {
     baseScore -= 4;
     parts.push(`Pressão ${changePct.toFixed(1)}% (-4)`);
+  }
+
+  const isLowPriceHighRisk = price < 5.0;
+  if (isLowPriceHighRisk) {
+    baseScore -= 5;
+    parts.push(`Cotação < R$5 / Risco (-5)`);
+  } else if (price >= 15.0) {
+    baseScore += 2;
+    parts.push(`Solidez preço (+2)`);
   }
 
   const matchedHeadline = findMatchingHeadline(symbol, name, headlines);
@@ -269,7 +278,13 @@ function evaluateStockCandidate(raw, headlines) {
   }
 
   const initialScore = Math.max(52, Math.min(95, baseScore + newsBonus));
-  const verdict = initialScore >= 85 ? 'Alta Segurança Técnica' : initialScore >= 78 ? 'Tendência Saudável' : 'Acompanhamento';
+  const verdict = isLowPriceHighRisk
+    ? 'Alta Volatilidade'
+    : initialScore >= 86
+      ? 'Alta Segurança Técnica'
+      : initialScore >= 78
+        ? 'Tendência Saudável'
+        : 'Acompanhamento';
   const summary = matchedHeadline
     ? `${verdict} (RSI ${rsi14}). Em destaque: ${matchedHeadline}.`
     : `${verdict} com RSI(14) em ${rsi14} e leitura técnica alinhada ao fluxo da B3.`;
@@ -285,6 +300,7 @@ function evaluateStockCandidate(raw, headlines) {
     sma20,
     sma50,
     rangePos,
+    isLowPriceHighRisk,
     baseScore: initialScore,
     finalScore: initialScore,
     verdict,
@@ -435,7 +451,25 @@ function buildMarketFingerprint(topStocks, topFiis, stockHeadlines, fiiHeadlines
   return `${sPart}##${fPart}##${hPart}`;
 }
 
-function applyAiAdjustmentsToList(candidates, aiItems, prevAdjustmentsMap, prevOrder, targetCount) {
+function resolveHeadlineReference(rawRef, headlinesList) {
+  if (rawRef === null || rawRef === undefined || rawRef === '' || rawRef === -1) {
+    return null;
+  }
+  if (typeof rawRef === 'number' && Number.isInteger(rawRef) && headlinesList[rawRef]) {
+    return headlinesList[rawRef];
+  }
+  const asStr = String(rawRef).trim();
+  if (/^\d+$/.test(asStr)) {
+    const idx = Number(asStr);
+    if (headlinesList[idx]) return headlinesList[idx];
+  }
+  if (asStr.length >= 10 && !/^nenhuma/i.test(asStr)) {
+    return asStr;
+  }
+  return null;
+}
+
+function applyAiAdjustmentsToList(candidates, aiItems, prevAdjustmentsMap, prevOrder, headlinesList, targetCount) {
   const map = new Map();
   if (Array.isArray(aiItems)) {
     for (const entry of aiItems) {
@@ -449,15 +483,23 @@ function applyAiAdjustmentsToList(candidates, aiItems, prevAdjustmentsMap, prevO
     const ai = map.get(item.symbol) || prevAdjustmentsMap.get(item.symbol);
     if (!ai) return item;
 
-    const rawDelta = Number(ai.delta ?? 0);
+    const linkedHeadline = resolveHeadlineReference(ai.headlineRef, headlinesList) || item.breakdown.matchedHeadline || null;
+
+    let rawDelta = Number(ai.delta ?? 0);
+    // Trava: sem manchete vinculada ou papel de baixa cotação (< R$5), não permite bônus positivo arbitrário
+    if (rawDelta > 0 && !linkedHeadline) {
+      rawDelta = 0;
+    }
+    if (rawDelta > 0 && item.isLowPriceHighRisk) {
+      rawDelta = 0;
+    }
+
     const clampedDelta = Math.max(-4, Math.min(4, Math.round(rawDelta)));
     const finalScore = Math.max(52, Math.min(98, item.baseScore + clampedDelta));
     const aiReason = String(ai.reason || '').trim() || (
-      clampedDelta > 0
-        ? 'Contexto favorável identificado pela IA ao cruzar indicadores e manchetes.'
-        : clampedDelta < 0
-          ? 'Ajuste de cautela aplicado pela IA diante do cenário e noticiário.'
-          : 'Pontuação mantida estável pela IA após leitura das manchetes.'
+      clampedDelta !== 0
+        ? 'Ajuste aplicado pela IA com base na notícia vinculada.'
+        : 'Sem notícia específica para este ativo; pontuação base preservada sem alteração arbitrária.'
     );
 
     return {
@@ -468,7 +510,8 @@ function applyAiAdjustmentsToList(candidates, aiItems, prevAdjustmentsMap, prevO
       breakdown: {
         ...item.breakdown,
         aiDelta: clampedDelta,
-        aiReason
+        aiReason,
+        matchedHeadline: linkedHeadline || 'Sem notícia específica vinculada nesta leitura (ajuste neutro).'
       }
     };
   });
@@ -485,6 +528,7 @@ async function runCombinedGeminiRanking(topStocks15, topFiis12, stockHeadlines, 
       [],
       lastRadarSnapshot.stockAdjustments,
       lastRadarSnapshot.previousStockOrder,
+      stockHeadlines,
       10
     ),
     topFiis10: applyAiAdjustmentsToList(
@@ -492,6 +536,7 @@ async function runCombinedGeminiRanking(topStocks15, topFiis12, stockHeadlines, 
       [],
       lastRadarSnapshot.fiiAdjustments,
       lastRadarSnapshot.previousFiiOrder,
+      fiiHeadlines,
       10
     ),
     cryptoNotes: {},
@@ -506,6 +551,7 @@ async function runCombinedGeminiRanking(topStocks15, topFiis12, stockHeadlines, 
     const prev = lastRadarSnapshot.stockAdjustments.get(s.symbol);
     return {
       s: s.symbol,
+      n: s.name,
       p: s.price,
       c: Number(s.changePct.toFixed(2)),
       rsi: s.rsi14,
@@ -518,6 +564,7 @@ async function runCombinedGeminiRanking(topStocks15, topFiis12, stockHeadlines, 
     const prev = lastRadarSnapshot.fiiAdjustments.get(f.symbol);
     return {
       s: f.symbol,
+      seg: f.segment,
       pvp: f.pvp,
       dy: f.dy12m,
       b: f.baseScore,
@@ -525,14 +572,20 @@ async function runCombinedGeminiRanking(topStocks15, topFiis12, stockHeadlines, 
     };
   });
 
+  const indexedStockHeadlines = stockHeadlines.slice(0, 6).map((h, i) => `[${i}] ${h}`);
+  const indexedFiiHeadlines = fiiHeadlines.slice(0, 6).map((h, i) => `[${i}] ${h}`);
+
   const prompt = [
-    'Você é analista do CheckPoint Invest. Avalie as 10 AÇÕES B3 e os 10 FIIs cruzando indicadores e manchetes.',
-    'REGRA DE ESTABILIDADE: Se "prevDelta" existir e os dados/manchetes do ativo NÃO mudaram de forma relevante, MANTENHA exatamente o mesmo "d" (prevDelta) para evitar mudanças de ranking sem motivo.',
-    'Só altere "d" (inteiro entre -4 e +4) quando houver novidade real nas manchetes ou variação relevante de preço/RSI.',
-    'Responda APENAS JSON válido: {"acoes":[{"s":"","d":0,"v":"","m":"","r":""}],"fiis":[{"s":"","d":0,"v":"","m":"","r":""}],"dt":{"BTC":"","ETH":"","SOL":""}}',
-    'MANCHETES_B3:', JSON.stringify(stockHeadlines.slice(0, 4)),
+    'Você é analista conservador do CheckPoint Invest. Avalie as 10 AÇÕES B3 e os 10 FIIs cruzando indicadores e as manchetes numeradas.',
+    'REGRA OBRIGATÓRIA DE TRANSPARÊNCIA E ESTABILIDADE:',
+    '1. Só aplique "d" diferente de 0 (-4 a +4) se houver uma manchete numerada diretamente ligada ao ativo ou ao seu setor.',
+    '2. Se NENHUMA manchete falar do ativo/setor, defina obrigatoriamente "d": 0 e "h": -1.',
+    '3. Quando vincular uma manchete, informe o índice numérico dela em "h" (ex: 0, 1, 2) e cite-a objetivamente em "r".',
+    '4. Se "prevDelta" existir e não houver manchete nova, mantenha o mesmo "d".',
+    'Responda APENAS JSON válido: {"acoes":[{"s":"","d":0,"h":-1,"v":"","m":"","r":""}],"fiis":[{"s":"","d":0,"h":-1,"v":"","m":"","r":""}],"dt":{"BTC":"","ETH":"","SOL":""}}',
+    'MANCHETES_B3:', JSON.stringify(indexedStockHeadlines),
     'ACOES:', JSON.stringify(compactStocks),
-    'MANCHETES_FIIS:', JSON.stringify(fiiHeadlines.slice(0, 4)),
+    'MANCHETES_FIIS:', JSON.stringify(indexedFiiHeadlines),
     'FIIS:', JSON.stringify(compactFiis),
     'MANCHETES_CRIPTO:', JSON.stringify(cryptoHeadlines.slice(0, 3))
   ].join('\n');
@@ -570,6 +623,7 @@ async function runCombinedGeminiRanking(topStocks15, topFiis12, stockHeadlines, 
       const normAcoes = (parsed.acoes || []).map(x => ({
         symbol: x.s,
         delta: x.d,
+        headlineRef: x.h,
         verdict: x.v,
         summary: x.m,
         reason: x.r
@@ -577,6 +631,7 @@ async function runCombinedGeminiRanking(topStocks15, topFiis12, stockHeadlines, 
       const normFiis = (parsed.fiis || []).map(x => ({
         symbol: x.s,
         delta: x.d,
+        headlineRef: x.h,
         verdict: x.v,
         summary: x.m,
         reason: x.r
@@ -600,6 +655,7 @@ async function runCombinedGeminiRanking(topStocks15, topFiis12, stockHeadlines, 
         normAcoes,
         lastRadarSnapshot.stockAdjustments,
         lastRadarSnapshot.previousStockOrder,
+        stockHeadlines,
         10
       );
       const topFiis10 = applyAiAdjustmentsToList(
@@ -607,6 +663,7 @@ async function runCombinedGeminiRanking(topStocks15, topFiis12, stockHeadlines, 
         normFiis,
         lastRadarSnapshot.fiiAdjustments,
         lastRadarSnapshot.previousFiiOrder,
+        fiiHeadlines,
         10
       );
 
@@ -790,7 +847,6 @@ export default async function handler(req, res) {
     .sort((a, b) => compareByScoreThenLiquidity(a, b, 'baseScore'))
     .slice(0, 12);
 
-  // Se nada mudou (mesmos preços, scores base e manchetes) e a última leitura tem menos de 3 minutos, mantém o ranking exato
   const currentFingerprint = buildMarketFingerprint(top15Stocks, top12Fiis, headlines, fiiHeadlines);
   const now = Date.now();
   if (
