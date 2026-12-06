@@ -100,14 +100,19 @@ const FALLBACK_CRYPTO_HEADLINES = [
 const NOISE_REGEX = /\b(futebol|brasileir[aã]o|flamengo|palmeiras|corinthians|botafogo|vasco|gr[eê]mio|inter|s[aã]o paulo|tite|ney|nba|ufc|novela|bbb|show|setlist|filme|filmes|s[eé]rie|cinema|hor[oó]scopo|receita|trilha|homic[ií]dio|acidente)\b/i;
 
 const CATEGORY_ALLOW_REGEX = {
-  stocks: /\b(ibovespa|b3|bolsa|a[cç][oõ]es|a[cç][aã]o|mercado financeiro|selic|juros|d[oó]lar|copom|ipca|infla[cç][aã]o|petrobras|petr4|vale|vale3|ita[uú]|itub4|bradesco|bbdc4|banco do brasil|bbas3|weg|wege3|ambev|abev3|dividendos|balan[cç]o|lucro|investidor|wall street|nasdaq|s&p)\b/i,
-  fiis: /\b(fii|fiis|fundo imobili[aá]rio|fundos imobili[aá]rios|ifix|p\/vp|dividend yield|dividendo|provento|cota|cotistas|mxrf11|hglg11|kncr11|xpml11|xplg11|btlg11|visc11|cpts11|trxf11|alzr11|irdm11|snel11|lajes|galp[oõ]es|shoppings|imobili[aá]rio)\b/i,
+  stocks: /\b(ibovespa|b3|bolsa|a[cç][oõ]es|a[cç][aã]o|mercado financeiro|selic|juros|d[oó]lar|copom|ipca|infla[cç][aã]o|petrobras|petr4|vale|vale3|gerdau|ggbr4|min[eé]rio|siderurgia|ita[uú]|itub4|bradesco|bbdc4|banco do brasil|bbas3|weg|wege3|ambev|abev3|dividendos|balan[cç]o|lucro|investidor|wall street|nasdaq|s&p)\b/i,
+  fiis: /\b(fii|fiis|fundo imobili[aá]rio|fundos imobili[aá]rios|ifix|p\/vp|cotistas|mxrf11|hglg11|kncr11|xpml11|xplg11|btlg11|visc11|cpts11|trxf11|alzr11|irdm11|snel11|lajes corporativas|galp[oõ]es log[ií]sticos|fiagro|clube fii)\b/i,
   crypto: /\b(bitcoin|btc|ethereum|eth|solana|sol|cripto|criptomoeda|criptomoedas|blockchain|binance|coinbase|etf|altcoin|xrp|ripple|bnb|dogecoin|cardano|defi|stablecoin|usdt|token)\b/i
 };
 
 function isRelevantFinanceHeadline(title, category = 'stocks') {
   if (!title || title.length < 18) return false;
   if (NOISE_REGEX.test(title)) return false;
+
+  if (category === 'fiis' && /\b[A-Z]{4}[3456]\b/.test(title)) {
+    return false;
+  }
+
   const allowRegex = CATEGORY_ALLOW_REGEX[category] || CATEGORY_ALLOW_REGEX.stocks;
   return allowRegex.test(title);
 }
@@ -378,7 +383,7 @@ function evaluateStockCandidate(raw, headlines) {
     breakdown: {
       formulaText: parts.join(' • '),
       aiDelta: 0,
-      aiReason: 'Avaliação técnica e de notícias concluída.',
+      aiReason: 'Avaliação técnica e setorial concluída.',
       matchedHeadline
     }
   };
@@ -556,7 +561,7 @@ function applyAiAdjustmentsToList(candidates, aiItems, prevAdjustmentsMap, prevO
     const linkedHeadline = resolveHeadlineReference(ai.headlineRef, headlinesList) || item.breakdown.matchedHeadline || null;
 
     let rawDelta = Number(ai.delta ?? 0);
-    if (rawDelta > 0 && !linkedHeadline) {
+    if (rawDelta !== 0 && !linkedHeadline) {
       rawDelta = 0;
     }
     if (rawDelta > 0 && item.isLowPriceHighRisk) {
@@ -567,8 +572,8 @@ function applyAiAdjustmentsToList(candidates, aiItems, prevAdjustmentsMap, prevO
     const finalScore = Math.max(52, Math.min(98, item.baseScore + clampedDelta));
     const aiReason = String(ai.reason || '').trim() || (
       clampedDelta !== 0
-        ? 'Ajuste aplicado pela IA com base na notícia vinculada.'
-        : 'Sem notícia específica para este ativo; pontuação base preservada sem alteração arbitrária.'
+        ? 'Ajuste setorial/ativo aplicado com base na manchete vinculada.'
+        : 'Sem catalisador setorial direto nesta leitura; pontuação base preservada.'
     );
 
     return {
@@ -580,7 +585,7 @@ function applyAiAdjustmentsToList(candidates, aiItems, prevAdjustmentsMap, prevO
         ...item.breakdown,
         aiDelta: clampedDelta,
         aiReason,
-        matchedHeadline: linkedHeadline || 'Sem notícia específica vinculada nesta leitura (ajuste neutro).'
+        matchedHeadline: linkedHeadline || 'Sem notícia específica ou setorial vinculada (+0 pts).'
       }
     };
   });
@@ -611,7 +616,7 @@ async function runCombinedGeminiRanking(topStocks15, topFiis12, stockHeadlines, 
     cryptoNotes: {},
     engineUsed: lastRadarSnapshot.stockAdjustments.size > 0
       ? 'IA (Base Ancorada)'
-      : 'Triagem Técnica + Notícias'
+      : 'Triagem Técnica + Setorial'
   };
 
   if (!apiKey) return fallbackResult;
@@ -645,12 +650,12 @@ async function runCombinedGeminiRanking(topStocks15, topFiis12, stockHeadlines, 
   const indexedFiiHeadlines = fiiHeadlines.slice(0, 15).map((h, i) => `[${i}] ${h}`);
 
   const prompt = [
-    'Você é analista conservador do CheckPoint Invest. Avalie as 10 AÇÕES B3 e os 10 FIIs cruzando indicadores e as manchetes numeradas.',
-    'REGRA OBRIGATÓRIA DE TRANSPARÊNCIA E ESTABILIDADE:',
-    '1. Só aplique "d" diferente de 0 (-4 a +4) se houver uma manchete numerada diretamente ligada ao ativo ou ao seu setor.',
-    '2. Se NENHUMA manchete falar do ativo/setor, defina obrigatoriamente "d": 0 e "h": -1.',
-    '3. Quando vincular uma manchete, informe o índice numérico dela em "h" (ex: 0, 1, 2) e cite-a objetivamente em "r".',
-    '4. Se "prevDelta" existir e não houver manchete nova, mantenha o mesmo "d".',
+    'Você é analista do CheckPoint Invest. Avalie as 10 AÇÕES B3 e os 10 FIIs cruzando indicadores e as manchetes numeradas.',
+    'REGRAS DE IMPACTO POR ATIVO E SETOR:',
+    '1. Aplique "d" de -3 a +3 quando houver manchete diretamente sobre o ativo OU sobre a cadeia do seu setor (ex: minério de ferro/aço impacta VALE3 e GGBR4; petróleo impacta PETR4 e PRIO3; bancos/Selic/crédito impactam ITUB4, BBDC4 e BBAS3; energia impacta ELET3, CMIG4 e CPLE6; IFIX/juros/dividendos impactam FIIs do segmento correspondente).',
+    '2. Se não houver manchete do ativo nem relação setorial clara, defina "d": 0 e "h": -1.',
+    '3. Quando aplicar "d" != 0, informe o índice da manchete em "h" (ex: 0, 1, 2) e explique objetivamente em "r" a ligação com o ativo ou setor.',
+    '4. Se "prevDelta" existir e não houver manchete nova mudando o cenário, mantenha o mesmo "d".',
     'Responda APENAS JSON válido: {"acoes":[{"s":"","d":0,"h":-1,"v":"","m":"","r":""}],"fiis":[{"s":"","d":0,"h":-1,"v":"","m":"","r":""}],"dt":{"BTC":"","ETH":"","SOL":""}}',
     'MANCHETES_B3:', JSON.stringify(indexedStockHeadlines),
     'ACOES:', JSON.stringify(compactStocks),
@@ -899,7 +904,7 @@ export default async function handler(req, res) {
     fetchGoogleRssHeadlines(
       [
         '"Ibovespa" OR "B3" OR "ações" bolsa mercado financeiro when:3d',
-        '"Petrobras" OR "Vale" OR "Itaú" OR "Bradesco" OR "WEG" ações B3 when:3d'
+        '"Petrobras" OR "Vale" OR "Gerdau" OR "Itaú" OR "WEG" ações B3 when:3d'
       ],
       'stocks',
       FALLBACK_HEADLINES,
@@ -908,7 +913,7 @@ export default async function handler(req, res) {
     ),
     fetchGoogleRssHeadlines(
       [
-        '"fundos imobiliários" OR "IFIX" OR "FIIs" dividendos B3 when:5d',
+        '"fundos imobiliários" OR "IFIX" OR "FIIs" B3 when:5d',
         '"MXRF11" OR "HGLG11" OR "KNCR11" OR "XPML11" OR "fundo imobiliário" when:5d'
       ],
       'fiis',
