@@ -809,14 +809,18 @@ async function runCombinedGeminiRanking(topStocks15, topFiis12, stockHeadlines, 
   return fallbackResult;
 }
 
+function formatSignedPct(val) {
+  const num = Number(val || 0);
+  const sign = num > 0 ? '+' : '';
+  return `${sign}${num.toFixed(2).replace('.', ',')}%`;
+}
+
 function computeDynamicTradeTargets({ isShort, absChg, rangePos, rsiEst, aiDelta, isCrypto }) {
   const baseTarget = isCrypto ? 1.85 : 1.55;
   const baseStop = isCrypto ? 0.95 : 0.80;
 
-  // Fator de impulso pela amplitude diária/24h
   const momentumBoost = Math.min(0.85, absChg * (isCrypto ? 0.24 : 0.32));
 
-  // Espaço livre no range diário: se já está muito esticado na direção do trade, encurta o alvo para evitar repique
   let roomFactor = 0;
   if (isShort) {
     if (rangePos >= 52) roomFactor = 0.35;
@@ -826,7 +830,6 @@ function computeDynamicTradeTargets({ isShort, absChg, rangePos, rsiEst, aiDelta
     else if (rangePos >= 82) roomFactor = -0.35;
   }
 
-  // Ajuste por esticamento do RSI estimado
   let rsiFactor = 0;
   if (isShort) {
     if (rsiEst >= 55) rsiFactor = 0.25;
@@ -836,7 +839,6 @@ function computeDynamicTradeTargets({ isShort, absChg, rangePos, rsiEst, aiDelta
     else if (rsiEst >= 72) rsiFactor = -0.35;
   }
 
-  // Catalisador da IA alinhado ao lado da operação estica levemente o alvo
   const newsAligned = (isShort && aiDelta < 0) || (!isShort && aiDelta > 0);
   const newsBoost = newsAligned ? Math.min(0.35, Math.abs(aiDelta) * 0.15) : 0;
 
@@ -868,9 +870,10 @@ function buildDayTradeSetups(topStocks, cryptoQuotes, cryptoHeadlines, cryptoNot
     const absChg = Math.abs(chg);
     const rsi = Number(stock.rsi14 || 52);
     const rangePos = Number(stock.rangePos || 55);
-    const isShort = chg < -0.9 || rsi > 68;
+    const isShort = chg <= -0.25 || rsi > 68;
     const direction = isShort ? 'VENDA (SHORT)' : 'COMPRA (LONG)';
     const aiDelta = Number(stock.breakdown?.aiDelta ?? 0);
+    const chgLabel = formatSignedPct(chg);
 
     const { targetPctNum, stopPctNum, targetReason } = computeDynamicTradeTargets({
       isShort,
@@ -892,7 +895,7 @@ function buildDayTradeSetups(topStocks, cryptoQuotes, cryptoHeadlines, cryptoNot
 
     return {
       symbol: stock.symbol,
-      name: `${stock.name} (${chg >= 0 ? '+' : ''}${chg.toFixed(2)}% • Range ${rangePos}%)`,
+      name: `${stock.name} (${chgLabel} • Range ${rangePos}%)`,
       price,
       changePct: chg,
       volume: stock.volume || 0,
@@ -906,14 +909,14 @@ function buildDayTradeSetups(topStocks, cryptoQuotes, cryptoHeadlines, cryptoNot
       stopPrice,
       stopPct: `${isShort ? '+' : '-'}${stopPctNum.toFixed(1).replace('.', ',')}%`,
       trigger: isShort
-        ? `Confluência vendedora: variação de ${chg.toFixed(2)}%, posição a ${rangePos}% do range diário e RSI(${rsi}) favorecem venda com ${targetReason}.`
-        : `Confluência compradora: fluxo de ${chg >= 0 ? '+' : ''}${chg.toFixed(2)}%, posição a ${rangePos}% do range diário e RSI(${rsi}) sustentam continuação com ${targetReason}.`,
+        ? `Confluência vendedora: variação de ${chgLabel}, posição a ${rangePos}% do range diário e RSI(${rsi}) favorecem venda com ${targetReason}.`
+        : `Confluência compradora: fluxo de ${chgLabel}, posição a ${rangePos}% do range diário e RSI(${rsi}) sustentam continuação com ${targetReason}.`,
       riskReward: `1 : ${(targetPctNum / stopPctNum).toFixed(1).replace('.', ',')}`,
       breakdown: {
         formulaText: `Base ${dtBase} | RSI(${rsi}) + Range ${rangePos}% | Ajuste IA (${deltaTag} pts) → ${dtFinal}/100`,
         graphicCriteria: isShort
-          ? `Leitura diária de SHORT acionada por pressão vendedora e perda de força na região superior do range (${rangePos}%), com ${targetReason}.`
-          : `Leitura diária de LONG acionada por sustentação acima das médias curtas estimadas e tração no range (${rangePos}%), com ${targetReason}.`,
+          ? `Leitura diária de SHORT com variação de ${chgLabel}, perda de força no range (${rangePos}%) e ${targetReason}.`
+          : `Leitura diária de LONG com variação de ${chgLabel}, sustentação no range (${rangePos}%) e ${targetReason}.`,
         aiReason: stock.breakdown?.aiReason || null,
         matchedHeadline: stock.breakdown?.matchedHeadline || null
       }
@@ -924,10 +927,11 @@ function buildDayTradeSetups(topStocks, cryptoQuotes, cryptoHeadlines, cryptoNot
     const price = Math.max(0.0001, Number(cq.price || 1));
     const chg = Number(cq.changePct24h || 0);
     const absChg = Math.abs(chg);
-    const isShort = chg < -0.5;
+    const isShort = chg <= -0.25;
     const direction = isShort ? 'VENDA (SHORT)' : 'COMPRA (LONG)';
     const rangePos = Math.max(12, Math.min(92, Math.round(50 + chg * 2.2)));
     const rsiEst = Math.max(24, Math.min(78, Math.round(50 + chg * 2.1)));
+    const chgLabel = formatSignedPct(chg);
 
     const dtBase = Math.max(74, 88 - index * 2);
     const aiNote = cryptoNotes && cryptoNotes[cq.code] ? String(cryptoNotes[cq.code]).trim() : null;
@@ -952,7 +956,7 @@ function buildDayTradeSetups(topStocks, cryptoQuotes, cryptoHeadlines, cryptoNot
 
     return {
       symbol: cq.pair,
-      name: `${cq.name} (Cripto 24/7 • ${chg >= 0 ? '+' : ''}${chg.toFixed(2)}% 24h • Range ${rangePos}%)`,
+      name: `${cq.name} (Cripto 24/7 • ${chgLabel} 24h • Range ${rangePos}%)`,
       price,
       changePct: chg,
       direction,
@@ -964,14 +968,14 @@ function buildDayTradeSetups(topStocks, cryptoQuotes, cryptoHeadlines, cryptoNot
       stopPrice,
       stopPct: `${isShort ? '+' : '-'}${stopPctNum.toFixed(1).replace('.', ',')}%`,
       trigger: isShort
-        ? `Confluência vendedora: variação 24h de ${chg.toFixed(2)}%, cotação a ${rangePos}% do range e RSI est.(${rsiEst}) favorecem venda com ${targetReason}.`
-        : `Confluência compradora: variação 24h de +${chg.toFixed(2)}%, cotação a ${rangePos}% do range e RSI est.(${rsiEst}) sustentam alta com ${targetReason}.`,
+        ? `Confluência vendedora: variação 24h de ${chgLabel}, cotação a ${rangePos}% do range e RSI est.(${rsiEst}) favorecem venda com ${targetReason}.`
+        : `Confluência compradora: variação 24h de ${chgLabel}, cotação a ${rangePos}% do range e RSI est.(${rsiEst}) sustentam alta com ${targetReason}.`,
       riskReward: `1 : ${(targetPctNum / stopPctNum).toFixed(1).replace('.', ',')}`,
       breakdown: {
         formulaText: `Base ${dtBase} | Range 24h (${rangePos}%) + RSI est.(${rsiEst}) | Ajuste IA (+${Math.abs(aiDelta)} pts) → ${dtFinal}/100`,
         graphicCriteria: isShort
-          ? `Leitura 24h negativa (${chg.toFixed(2)}%) e perda de suporte intradiário mantêm viés de SHORT, com ${targetReason}.`
-          : `Leitura 24h positiva (+${chg.toFixed(2)}%) e defesa de fundo intradiário sustentam viés de LONG, com ${targetReason}.`,
+          ? `Leitura 24h de SHORT com variação de ${chgLabel}, posição a ${rangePos}% do range e ${targetReason}.`
+          : `Leitura 24h de LONG com variação de ${chgLabel}, posição a ${rangePos}% do range e ${targetReason}.`,
         aiReason: aiNote || 'Fluxo contínuo 24/7 monitorado pelo radar multi-fator.',
         matchedHeadline: headline
       }
