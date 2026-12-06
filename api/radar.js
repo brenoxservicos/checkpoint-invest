@@ -1,8 +1,18 @@
 const GEMINI_MODELS = [
   'gemini-3.1-flash-lite-preview',
-  'gemini-2.5-flash-lite',
-  'gemini-2.5-flash'
+  'gemini-2.5-flash-lite'
 ];
+
+// Memória de instância (persiste enquanto o container da Vercel estiver quente)
+let lastRadarSnapshot = {
+  timestamp: 0,
+  fingerprint: '',
+  stockAdjustments: new Map(), // symbol -> { delta, verdict, summary, reason }
+  fiiAdjustments: new Map(),   // symbol -> { delta, verdict, summary, reason }
+  previousStockOrder: [],      // ['WEGE3', 'ABEV3', ...]
+  previousFiiOrder: [],        // ['MXRF11', 'HGLG11', ...]
+  payload: null
+};
 
 const FII_CANDIDATES = [
   { symbol: 'MXRF11', name: 'Maxi Renda FII', segment: 'Híbrido / Papel', fallbackPrice: 9.65, fallbackVp: 9.75, fallbackDy: 11.8, liquidityRank: 25 },
@@ -33,21 +43,21 @@ const FII_CANDIDATES = [
 ];
 
 const STOCK_FALLBACK_LIST = [
-  { symbol: 'VALE3', name: 'VALE S.A.', price: 58.40, changePct: 1.13, volume: 28000000, marketCap: 260000000000 },
   { symbol: 'PETR4', name: 'PETROBRAS PN', price: 41.78, changePct: 0.94, volume: 35000000, marketCap: 530000000000 },
   { symbol: 'ITUB4', name: 'ITAU UNIBANCO PN', price: 36.45, changePct: 0.72, volume: 24000000, marketCap: 350000000000 },
+  { symbol: 'VALE3', name: 'VALE S.A.', price: 58.40, changePct: 1.13, volume: 28000000, marketCap: 260000000000 },
   { symbol: 'WEGE3', name: 'WEG S.A.', price: 49.59, changePct: 1.31, volume: 9000000, marketCap: 205000000000 },
+  { symbol: 'ABEV3', name: 'AMBEV S.A.', price: 12.64, changePct: 0.48, volume: 22000000, marketCap: 198000000000 },
   { symbol: 'BBAS3', name: 'BANCO DO BRASIL ON', price: 28.90, changePct: 0.65, volume: 18000000, marketCap: 165000000000 },
   { symbol: 'BBDC4', name: 'BRADESCO PN', price: 14.82, changePct: -0.45, volume: 29000000, marketCap: 150000000000 },
-  { symbol: 'ABEV3', name: 'AMBEV S.A.', price: 12.64, changePct: 0.48, volume: 22000000, marketCap: 198000000000 },
+  { symbol: 'SUZB3', name: 'SUZANO ON', price: 59.80, changePct: -0.60, volume: 5800000, marketCap: 76000000000 },
+  { symbol: 'RDOR3', name: 'REDE DOR ON', price: 29.85, changePct: 0.41, volume: 5400000, marketCap: 68000000000 },
   { symbol: 'B3SA3', name: 'B3 S.A.', price: 11.95, changePct: 0.84, volume: 31000000, marketCap: 66000000000 },
-  { symbol: 'PRIO3', name: 'PETRORIO ON', price: 44.15, changePct: 1.85, volume: 11000000, marketCap: 39000000000 },
   { symbol: 'RENT3', name: 'LOCALIZA ON', price: 42.30, changePct: 1.12, volume: 8500000, marketCap: 45000000000 },
   { symbol: 'EQTL3', name: 'EQUATORIAL ON', price: 34.10, changePct: 0.52, volume: 6500000, marketCap: 42000000000 },
-  { symbol: 'SUZB3', name: 'SUZANO ON', price: 59.80, changePct: -0.60, volume: 5800000, marketCap: 76000000000 },
+  { symbol: 'PRIO3', name: 'PETRORIO ON', price: 44.15, changePct: 1.85, volume: 11000000, marketCap: 39000000000 },
   { symbol: 'GGBR4', name: 'GERDAU PN', price: 19.45, changePct: 0.98, volume: 10500000, marketCap: 38000000000 },
-  { symbol: 'VBBR3', name: 'VIBRA ENERGIA ON', price: 23.70, changePct: 0.76, volume: 7200000, marketCap: 26000000000 },
-  { symbol: 'RDOR3', name: 'REDE DOR ON', price: 29.85, changePct: 0.41, volume: 5400000, marketCap: 68000000000 }
+  { symbol: 'VBBR3', name: 'VIBRA ENERGIA ON', price: 23.70, changePct: 0.76, volume: 7200000, marketCap: 26000000000 }
 ];
 
 const CRYPTO_UNIVERSE = [
@@ -78,7 +88,7 @@ const FALLBACK_CRYPTO_HEADLINES = [
   'Bitcoin e principais criptomoedas operam 24/7 com foco em liquidez global e volatilidade intradiária'
 ];
 
-async function fetchWithTimeout(url, options = {}, timeoutMs = 2800) {
+async function fetchWithTimeout(url, options = {}, timeoutMs = 2600) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
@@ -104,7 +114,7 @@ function decodeXmlEntities(text = '') {
 async function fetchGoogleRssHeadlines(query, fallbackList) {
   try {
     const rssUrl = `https://news.google.com/rss/search?q=${encodeURIComponent(query)}&hl=pt-BR&gl=BR&ceid=BR:pt-419`;
-    const res = await fetchWithTimeout(rssUrl, {}, 2200);
+    const res = await fetchWithTimeout(rssUrl, {}, 2000);
     if (!res.ok) return fallbackList;
     const xml = await res.text();
     const items = [...xml.matchAll(/<item>([\s\S]*?)<\/item>/g)];
@@ -117,7 +127,7 @@ async function fetchGoogleRssHeadlines(query, fallbackList) {
           titles.push(clean);
         }
       }
-      if (titles.length >= 8) break;
+      if (titles.length >= 6) break;
     }
     return titles.length > 0 ? titles : fallbackList;
   } catch (_) {
@@ -125,17 +135,51 @@ async function fetchGoogleRssHeadlines(query, fallbackList) {
   }
 }
 
+// Desempate por giro financeiro real (Preço x Volume) + Market Cap / Liquidez
 function compareByScoreThenLiquidity(a, b, scoreKey = 'finalScore') {
   const scoreDiff = Number(b[scoreKey] || 0) - Number(a[scoreKey] || 0);
   if (scoreDiff !== 0) return scoreDiff;
 
-  const volDiff = Number(b.volume || 0) - Number(a.volume || 0);
-  if (volDiff !== 0) return volDiff;
+  const finVolA = Number(a.price || 0) * Number(a.volume || 0);
+  const finVolB = Number(b.price || 0) * Number(b.volume || 0);
+  if (finVolB !== finVolA) return finVolB - finVolA;
 
   const capDiff = Number(b.marketCap || b.liquidityRank || 0) - Number(a.marketCap || a.liquidityRank || 0);
   if (capDiff !== 0) return capDiff;
 
   return String(a.symbol || '').localeCompare(String(b.symbol || ''));
+}
+
+// Histerese: mantém a ordem anterior se a diferença de pontuação for pequena (< 2 pts)
+function applyHysteresisOrder(items, previousOrder, scoreKey = 'finalScore') {
+  const sorted = [...items].sort((a, b) => compareByScoreThenLiquidity(a, b, scoreKey));
+  if (!Array.isArray(previousOrder) || previousOrder.length === 0) {
+    return sorted;
+  }
+
+  const prevIndex = new Map(previousOrder.map((sym, idx) => [sym, idx]));
+  let swapped = true;
+  let guard = 0;
+
+  while (swapped && guard < 30) {
+    swapped = false;
+    guard++;
+    for (let i = 0; i < sorted.length - 1; i++) {
+      const curr = sorted[i];
+      const next = sorted[i + 1];
+      const idxCurr = prevIndex.has(curr.symbol) ? prevIndex.get(curr.symbol) : 999;
+      const idxNext = prevIndex.has(next.symbol) ? prevIndex.get(next.symbol) : 999;
+
+      // Se 'next' estava melhor posicionado antes e a vantagem de 'curr' é de apenas 1 ponto, preserva a estabilidade
+      if (idxNext < idxCurr && (curr[scoreKey] - next[scoreKey]) <= 1) {
+        sorted[i] = next;
+        sorted[i + 1] = curr;
+        swapped = true;
+      }
+    }
+  }
+
+  return sorted;
 }
 
 function computeTechnicalIndicators(price, changePct) {
@@ -343,7 +387,7 @@ async function fetchStocksAndFiisFromBrapi(token, stockHeadlines, fiiHeadlines) 
       ? `https://brapi.dev/api/quote/list?sortBy=volume&sortOrder=desc&limit=120&token=${encodeURIComponent(token)}`
       : `https://brapi.dev/api/quote/list?sortBy=volume&sortOrder=desc&limit=120`;
 
-    const res = await fetchWithTimeout(listUrl, {}, 2600);
+    const res = await fetchWithTimeout(listUrl, {}, 2400);
     if (res.ok) {
       const data = await res.json();
       const rows = Array.isArray(data.stocks) ? data.stocks : [];
@@ -384,7 +428,14 @@ async function fetchStocksAndFiisFromBrapi(token, stockHeadlines, fiiHeadlines) 
   return { evaluatedStocks, evaluatedFiis };
 }
 
-function applyAiAdjustmentsToList(candidates, aiItems, targetCount) {
+function buildMarketFingerprint(topStocks, topFiis, stockHeadlines, fiiHeadlines) {
+  const sPart = topStocks.map(s => `${s.symbol}:${s.price}:${s.baseScore}`).join('|');
+  const fPart = topFiis.map(f => `${f.symbol}:${f.price}:${f.baseScore}`).join('|');
+  const hPart = [...stockHeadlines.slice(0, 3), ...fiiHeadlines.slice(0, 2)].join('||');
+  return `${sPart}##${fPart}##${hPart}`;
+}
+
+function applyAiAdjustmentsToList(candidates, aiItems, prevAdjustmentsMap, prevOrder, targetCount) {
   const map = new Map();
   if (Array.isArray(aiItems)) {
     for (const entry of aiItems) {
@@ -395,7 +446,7 @@ function applyAiAdjustmentsToList(candidates, aiItems, targetCount) {
   }
 
   const enriched = candidates.map(item => {
-    const ai = map.get(item.symbol);
+    const ai = map.get(item.symbol) || prevAdjustmentsMap.get(item.symbol);
     if (!ai) return item;
 
     const rawDelta = Number(ai.delta ?? 0);
@@ -406,7 +457,7 @@ function applyAiAdjustmentsToList(candidates, aiItems, targetCount) {
         ? 'Contexto favorável identificado pela IA ao cruzar indicadores e manchetes.'
         : clampedDelta < 0
           ? 'Ajuste de cautela aplicado pela IA diante do cenário e noticiário.'
-          : 'Pontuação validada pela IA após leitura das manchetes.'
+          : 'Pontuação mantida estável pela IA após leitura das manchetes.'
     );
 
     return {
@@ -422,40 +473,62 @@ function applyAiAdjustmentsToList(candidates, aiItems, targetCount) {
     };
   });
 
-  enriched.sort((a, b) => compareByScoreThenLiquidity(a, b, 'finalScore'));
-  return enriched.slice(0, targetCount);
+  const stabilized = applyHysteresisOrder(enriched, prevOrder, 'finalScore');
+  return stabilized.slice(0, targetCount);
 }
 
 async function runCombinedGeminiRanking(topStocks15, topFiis12, stockHeadlines, fiiHeadlines, cryptoHeadlines) {
   const apiKey = process.env.GEMINI_API_KEY;
   const fallbackResult = {
-    topStocks10: [...topStocks15].sort((a, b) => compareByScoreThenLiquidity(a, b, 'finalScore')).slice(0, 10),
-    topFiis10: [...topFiis12].sort((a, b) => compareByScoreThenLiquidity(a, b, 'finalScore')).slice(0, 10),
+    topStocks10: applyAiAdjustmentsToList(
+      topStocks15,
+      [],
+      lastRadarSnapshot.stockAdjustments,
+      lastRadarSnapshot.previousStockOrder,
+      10
+    ),
+    topFiis10: applyAiAdjustmentsToList(
+      topFiis12,
+      [],
+      lastRadarSnapshot.fiiAdjustments,
+      lastRadarSnapshot.previousFiiOrder,
+      10
+    ),
     cryptoNotes: {},
-    engineUsed: 'Triagem Técnica + Notícias'
+    engineUsed: lastRadarSnapshot.stockAdjustments.size > 0
+      ? 'IA (Base Ancorada)'
+      : 'Triagem Técnica + Notícias'
   };
 
   if (!apiKey) return fallbackResult;
 
-  const compactStocks = topStocks15.slice(0, 10).map(s => ({
-    s: s.symbol,
-    p: s.price,
-    c: Number(s.changePct.toFixed(2)),
-    rsi: s.rsi14,
-    b: s.baseScore
-  }));
+  const compactStocks = topStocks15.slice(0, 10).map(s => {
+    const prev = lastRadarSnapshot.stockAdjustments.get(s.symbol);
+    return {
+      s: s.symbol,
+      p: s.price,
+      c: Number(s.changePct.toFixed(2)),
+      rsi: s.rsi14,
+      b: s.baseScore,
+      prevDelta: prev ? prev.delta : null
+    };
+  });
 
-  const compactFiis = topFiis12.slice(0, 10).map(f => ({
-    s: f.symbol,
-    pvp: f.pvp,
-    dy: f.dy12m,
-    b: f.baseScore
-  }));
+  const compactFiis = topFiis12.slice(0, 10).map(f => {
+    const prev = lastRadarSnapshot.fiiAdjustments.get(f.symbol);
+    return {
+      s: f.symbol,
+      pvp: f.pvp,
+      dy: f.dy12m,
+      b: f.baseScore,
+      prevDelta: prev ? prev.delta : null
+    };
+  });
 
   const prompt = [
-    'Você é analista do CheckPoint Invest. Ajuste o score das 10 AÇÕES B3 e dos 10 FIIs cruzando indicadores e manchetes.',
-    'Para cada ativo, defina "d" (inteiro entre -4 e +4, de forma objetiva e consistente com os dados), "v" (veredito curto), "m" (resumo 1 frase) e "r" (motivo do ajuste IA).',
-    'Inclua também "dt" com notas curtas de Day Trade para BTC, ETH e SOL.',
+    'Você é analista do CheckPoint Invest. Avalie as 10 AÇÕES B3 e os 10 FIIs cruzando indicadores e manchetes.',
+    'REGRA DE ESTABILIDADE: Se "prevDelta" existir e os dados/manchetes do ativo NÃO mudaram de forma relevante, MANTENHA exatamente o mesmo "d" (prevDelta) para evitar mudanças de ranking sem motivo.',
+    'Só altere "d" (inteiro entre -4 e +4) quando houver novidade real nas manchetes ou variação relevante de preço/RSI.',
     'Responda APENAS JSON válido: {"acoes":[{"s":"","d":0,"v":"","m":"","r":""}],"fiis":[{"s":"","d":0,"v":"","m":"","r":""}],"dt":{"BTC":"","ETH":"","SOL":""}}',
     'MANCHETES_B3:', JSON.stringify(stockHeadlines.slice(0, 4)),
     'ACOES:', JSON.stringify(compactStocks),
@@ -464,7 +537,11 @@ async function runCombinedGeminiRanking(topStocks15, topFiis12, stockHeadlines, 
     'MANCHETES_CRIPTO:', JSON.stringify(cryptoHeadlines.slice(0, 3))
   ].join('\n');
 
-  for (const modelName of GEMINI_MODELS) {
+  const modelTimeouts = [6500, 2200];
+
+  for (let i = 0; i < GEMINI_MODELS.length; i++) {
+    const modelName = GEMINI_MODELS[i];
+    const timeoutMs = modelTimeouts[i] || 2500;
     try {
       const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${encodeURIComponent(apiKey)}`;
       const res = await fetchWithTimeout(
@@ -479,7 +556,7 @@ async function runCombinedGeminiRanking(topStocks15, topFiis12, stockHeadlines, 
             }
           })
         },
-        4500
+        timeoutMs
       );
 
       if (!res.ok) continue;
@@ -507,9 +584,38 @@ async function runCombinedGeminiRanking(topStocks15, topFiis12, stockHeadlines, 
 
       if (normAcoes.length === 0 && normFiis.length === 0) continue;
 
+      for (const a of normAcoes) {
+        if (a.symbol) {
+          lastRadarSnapshot.stockAdjustments.set(String(a.symbol).toUpperCase(), a);
+        }
+      }
+      for (const f of normFiis) {
+        if (f.symbol) {
+          lastRadarSnapshot.fiiAdjustments.set(String(f.symbol).toUpperCase(), f);
+        }
+      }
+
+      const topStocks10 = applyAiAdjustmentsToList(
+        topStocks15,
+        normAcoes,
+        lastRadarSnapshot.stockAdjustments,
+        lastRadarSnapshot.previousStockOrder,
+        10
+      );
+      const topFiis10 = applyAiAdjustmentsToList(
+        topFiis12,
+        normFiis,
+        lastRadarSnapshot.fiiAdjustments,
+        lastRadarSnapshot.previousFiiOrder,
+        10
+      );
+
+      lastRadarSnapshot.previousStockOrder = topStocks10.map(x => x.symbol);
+      lastRadarSnapshot.previousFiiOrder = topFiis10.map(x => x.symbol);
+
       return {
-        topStocks10: applyAiAdjustmentsToList(topStocks15, normAcoes, 10),
-        topFiis10: applyAiAdjustmentsToList(topFiis12, normFiis, 10),
+        topStocks10,
+        topFiis10,
         cryptoNotes: parsed.dt && typeof parsed.dt === 'object' ? parsed.dt : {},
         engineUsed: `IA (${modelName})`
       };
@@ -627,7 +733,7 @@ async function fetchCryptoQuotes() {
   try {
     const ids = CRYPTO_UNIVERSE.map(c => c.id).join(',');
     const url = `https://api.coingecko.com/api/v3/simple/price?ids=${encodeURIComponent(ids)}&vs_currencies=usd&include_24hr_change=true`;
-    const res = await fetchWithTimeout(url, {}, 2400);
+    const res = await fetchWithTimeout(url, {}, 2200);
     if (res.ok) {
       const data = await res.json();
       return CRYPTO_UNIVERSE.map(c => {
@@ -684,6 +790,30 @@ export default async function handler(req, res) {
     .sort((a, b) => compareByScoreThenLiquidity(a, b, 'baseScore'))
     .slice(0, 12);
 
+  // Se nada mudou (mesmos preços, scores base e manchetes) e a última leitura tem menos de 3 minutos, mantém o ranking exato
+  const currentFingerprint = buildMarketFingerprint(top15Stocks, top12Fiis, headlines, fiiHeadlines);
+  const now = Date.now();
+  if (
+    lastRadarSnapshot.payload &&
+    lastRadarSnapshot.fingerprint === currentFingerprint &&
+    (now - lastRadarSnapshot.timestamp) < 180000
+  ) {
+    const { b3Setups, cryptoSetups } = buildDayTradeSetups(
+      lastRadarSnapshot.payload.assets,
+      cryptoQuotes,
+      cryptoHeadlines,
+      lastRadarSnapshot.payload._cryptoNotes || {}
+    );
+
+    return res.status(200).json({
+      ...lastRadarSnapshot.payload,
+      updatedAt: new Date().toISOString(),
+      dayTrade: b3Setups,
+      cryptoDayTrade: cryptoSetups,
+      cryptoQuotes
+    });
+  }
+
   const aiResult = await runCombinedGeminiRanking(
     top15Stocks,
     top12Fiis,
@@ -699,7 +829,7 @@ export default async function handler(req, res) {
     aiResult.cryptoNotes
   );
 
-  return res.status(200).json({
+  const responsePayload = {
     updatedAt: new Date().toISOString(),
     engine: aiResult.engineUsed,
     fiiEngine: aiResult.engineUsed,
@@ -713,5 +843,14 @@ export default async function handler(req, res) {
     headlines,
     fiiHeadlines,
     cryptoHeadlines
-  });
+  };
+
+  lastRadarSnapshot.timestamp = now;
+  lastRadarSnapshot.fingerprint = currentFingerprint;
+  lastRadarSnapshot.payload = {
+    ...responsePayload,
+    _cryptoNotes: aiResult.cryptoNotes
+  };
+
+  return res.status(200).json(responsePayload);
 }
