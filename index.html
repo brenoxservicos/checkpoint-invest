@@ -894,7 +894,7 @@
             <span id="newsSyncStatus">📰 Carregando radar B3...</span>
             <span class="engine-badge" id="aiEngineBadge" style="width:fit-content;">⚡ Sincronizando Radar</span>
           </div>
-          <button type="button" class="audit-pill-btn" id="openNewsAuditBtn">📰 Ver Leituras</button>
+          <button type="button" class="audit-pill-btn" id="openNewsAuditBtn">📰 Notícias Ações</button>
         </div>
 
         <div class="filter-row">
@@ -947,7 +947,10 @@
 
         <div class="api-bar">
           <span id="apiSourceLabel">📡 Conectando cotações ao vivo...</span>
-          <strong id="usdBrlLabel">USD/BRL: --</strong>
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <strong id="usdBrlLabel">USD/BRL: --</strong>
+            <button type="button" class="audit-pill-btn" id="openCryptoNewsBtn">₿ Notícias Cripto</button>
+          </div>
         </div>
 
         <div class="filter-row">
@@ -1066,7 +1069,7 @@
 
     <span class="drawer-section-label">Ferramentas do App</span>
     <button class="drawer-item" id="drawerNewsBtn">
-      <span>📰 Todas as Notícias & Leituras</span>
+      <span>📰 Todas as Notícias (Ações, FIIs e Cripto)</span>
       <span>Abrir →</span>
     </button>
 
@@ -1287,14 +1290,24 @@
 
     document.getElementById('drawerNewsBtn').addEventListener('click', () => {
       closeDrawer();
-      openNewsAuditModal();
+      openNewsModal('ALL');
     });
 
     document.getElementById('radarNewsBar').addEventListener('click', (e) => {
-      if (!e.target.closest('a')) openNewsAuditModal();
+      if (!e.target.closest('a')) openNewsModal('STOCKS');
     });
 
-    document.getElementById('openNewsAuditBtn').addEventListener('click', openNewsAuditModal);
+    document.getElementById('openNewsAuditBtn').addEventListener('click', () => openNewsModal('STOCKS'));
+
+    const openFiiNewsBtn = document.getElementById('openFiiNewsBtn');
+    if (openFiiNewsBtn) {
+      openFiiNewsBtn.addEventListener('click', () => openNewsModal('FIIS'));
+    }
+
+    const openCryptoNewsBtn = document.getElementById('openCryptoNewsBtn');
+    if (openCryptoNewsBtn) {
+      openCryptoNewsBtn.addEventListener('click', () => openNewsModal('CRYPTO'));
+    }
 
     function openLegalModal(type) {
       closeDrawer();
@@ -1408,8 +1421,9 @@
         return `<a class="news-link" href="${searchUrl}" target="_blank" rel="noopener noreferrer">📰 ${title} ↗</a>`;
       }).join('');
 
-      const totalNews = state.liveNews.length + state.fiiNews.length + state.cryptoNews.length;
-      document.getElementById('openNewsAuditBtn').textContent = `📰 Ver Leituras (${totalNews})`;
+      document.getElementById('openNewsAuditBtn').textContent = `📰 Notícias Ações (${state.liveNews.length})`;
+      if (openFiiNewsBtn) openFiiNewsBtn.textContent = `📰 Notícias FIIs (${state.fiiNews.length})`;
+      if (openCryptoNewsBtn) openCryptoNewsBtn.textContent = `₿ Notícias Cripto (${state.cryptoNews.length})`;
     }
 
     async function fetchRadarBackend() {
@@ -1652,23 +1666,6 @@
       });
     });
 
-    const openFiiNewsBtn = document.getElementById('openFiiNewsBtn');
-    if (openFiiNewsBtn) {
-      openFiiNewsBtn.addEventListener('click', () => {
-        const body = document.getElementById('quizBody');
-        document.getElementById('modalHeaderTitle').textContent = '📰 Notícias Filtradas de FIIs & IFIX';
-        body.innerHTML = `
-          <div style="margin-bottom:10px;font-size:11px;color:var(--text-muted);">Motor FIIs: <strong>${state.fiiEngineLabel}</strong></div>
-          ${state.fiiNews.map(n => {
-            const title = typeof n === 'string' ? n : n.title;
-            const url = `https://www.google.com/search?q=${encodeURIComponent(title)}&tbm=nws`;
-            return `<a href="${url}" target="_blank" rel="noopener noreferrer" style="display:block;padding:8px;margin-bottom:6px;border-radius:8px;border:1px solid var(--border);background:var(--surface-alt);color:var(--text);text-decoration:none;font-size:12px;font-weight:600;">🏢 ${title} <span style="color:var(--primary);">↗</span></a>`;
-          }).join('')}
-        `;
-        quizModal.classList.add('open');
-      });
-    }
-
     async function fetchLiveQuotes() {
       const srcLabel = document.getElementById('apiSourceLabel');
       srcLabel.textContent = '📡 Atualizando cotações ao vivo...';
@@ -1881,57 +1878,69 @@
 
     const quizModal = document.getElementById('quizModal');
 
-    function openNewsAuditModal() {
+    function renderNewsGroupList(list, icon) {
+      if (!Array.isArray(list) || list.length === 0) {
+        return `<div style="padding:8px;border-radius:8px;background:var(--surface-alt);font-size:12px;color:var(--text-muted);">Nenhuma manchete disponível nesta categoria agora.</div>`;
+      }
+      return list.map(n => {
+        const title = typeof n === 'string' ? n : n.title;
+        const url = `https://www.google.com/search?q=${encodeURIComponent(title)}&tbm=nws`;
+        return `<a href="${url}" target="_blank" rel="noopener noreferrer" style="display:block; padding:8px; margin-bottom:6px; border-radius:8px; border:1px solid var(--border); background:var(--surface-alt); color:var(--text); text-decoration:none; font-size:12px; font-weight:600;">${icon} ${title} <span style="color:var(--primary);">↗</span></a>`;
+      }).join('');
+    }
+
+    function openNewsModal(scope = 'ALL') {
       const body = document.getElementById('quizBody');
-      document.getElementById('modalHeaderTitle').textContent = '📰 Notícias Filtradas pelo Radar';
+      let titleText = '📰 Todas as Notícias Filtradas';
+      let contentHtml = '';
 
-      const fiiSection = state.fiiNews && state.fiiNews.length > 0
-        ? `
+      if (scope === 'STOCKS') {
+        titleText = '📰 Notícias Filtradas — Ações B3 & Macro';
+        contentHtml = `
+          <div style="font-size:12px;font-weight:800;margin-bottom:6px;">🇧🇷 Ações B3 & Macro (${state.liveNews.length})</div>
+          ${renderNewsGroupList(state.liveNews, '📰')}
+        `;
+      } else if (scope === 'FIIS') {
+        titleText = '📰 Notícias Filtradas — Fundos Imobiliários (FIIs)';
+        contentHtml = `
+          <div style="font-size:12px;font-weight:800;margin-bottom:6px;">🏢 Fundos Imobiliários & IFIX (${state.fiiNews.length})</div>
+          ${renderNewsGroupList(state.fiiNews, '🏢')}
+        `;
+      } else if (scope === 'CRYPTO') {
+        titleText = '₿ Notícias Filtradas — Cripto (24/7)';
+        contentHtml = `
+          <div style="font-size:12px;font-weight:800;margin-bottom:6px;">₿ Manchetes de Cripto 24/7 (${state.cryptoNews.length})</div>
+          ${renderNewsGroupList(state.cryptoNews, '₿')}
+        `;
+      } else {
+        titleText = '📰 Todas as Notícias (Ações, FIIs e Cripto)';
+        contentHtml = `
+          <div style="font-size:12px;font-weight:800;margin-bottom:6px;">🇧🇷 Mercado B3 & Macro (${state.liveNews.length})</div>
+          ${renderNewsGroupList(state.liveNews, '📰')}
           <div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--border);">
-            <div style="font-size:12px;font-weight:800;margin-bottom:6px;">🏢 Fundos Imobiliários & IFIX</div>
-            ${state.fiiNews.map(n => {
-              const title = typeof n === 'string' ? n : n.title;
-              const url = `https://www.google.com/search?q=${encodeURIComponent(title)}&tbm=nws`;
-              return `<a href="${url}" target="_blank" rel="noopener noreferrer" style="display:block; padding:8px; margin-bottom:6px; border-radius:8px; border:1px solid var(--border); background:var(--surface-alt); color:var(--text); text-decoration:none; font-size:12px; font-weight:600;">🏢 ${title} <span style="color:var(--primary);">↗</span></a>`;
-            }).join('')}
+            <div style="font-size:12px;font-weight:800;margin-bottom:6px;">🏢 Fundos Imobiliários & IFIX (${state.fiiNews.length})</div>
+            ${renderNewsGroupList(state.fiiNews, '🏢')}
           </div>
-        `
-        : '';
-
-      const cryptoSection = state.cryptoNews && state.cryptoNews.length > 0
-        ? `
           <div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--border);">
-            <div style="font-size:12px;font-weight:800;margin-bottom:6px;">₿ Manchetes de Cripto (24/7)</div>
-            ${state.cryptoNews.map(n => {
-              const title = typeof n === 'string' ? n : n.title;
-              const url = `https://www.google.com/search?q=${encodeURIComponent(title)}&tbm=nws`;
-              return `<a href="${url}" target="_blank" rel="noopener noreferrer" style="display:block; padding:8px; margin-bottom:6px; border-radius:8px; border:1px solid var(--border); background:var(--surface-alt); color:var(--text); text-decoration:none; font-size:12px; font-weight:600;">₿ ${title} <span style="color:var(--primary);">↗</span></a>`;
-            }).join('')}
+            <div style="font-size:12px;font-weight:800;margin-bottom:6px;">₿ Manchetes de Cripto 24/7 (${state.cryptoNews.length})</div>
+            ${renderNewsGroupList(state.cryptoNews, '₿')}
           </div>
-        `
-        : '';
+        `;
+      }
 
+      document.getElementById('modalHeaderTitle').textContent = titleText;
       body.innerHTML = `
         <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px;">
           <span style="font-size:11px; color:var(--text-muted);">Motor: <strong>${state.engineLabel}</strong></span>
           <button type="button" class="audit-pill-btn" id="modalRefreshNewsBtn">🔄 Atualizar Agora</button>
         </div>
-        <div style="font-size:12px;font-weight:800;margin-bottom:6px;">🇧🇷 Mercado B3 & Macro</div>
-        <div style="margin-top:4px;">
-          ${state.liveNews.map(n => {
-            const title = typeof n === 'string' ? n : n.title;
-            const url = `https://www.google.com/search?q=${encodeURIComponent(title)}&tbm=nws`;
-            return `<a href="${url}" target="_blank" rel="noopener noreferrer" style="display:block; padding:8px; margin-bottom:6px; border-radius:8px; border:1px solid var(--border); background:var(--surface-alt); color:var(--text); text-decoration:none; font-size:12px; font-weight:600;">📰 ${title} <span style="color:var(--primary);">↗</span></a>`;
-          }).join('')}
-        </div>
-        ${fiiSection}
-        ${cryptoSection}
+        ${contentHtml}
       `;
 
       document.getElementById('modalRefreshNewsBtn').addEventListener('click', async (ev) => {
         ev.currentTarget.textContent = '⏳ Buscando...';
         await fetchRadarBackend();
-        openNewsAuditModal();
+        openNewsModal(scope);
       });
 
       quizModal.classList.add('open');
