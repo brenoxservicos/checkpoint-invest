@@ -110,28 +110,62 @@ function decodeXmlEntities(text = '') {
     .trim();
 }
 
-async function fetchGoogleRssHeadlines(query, fallbackList) {
-  try {
-    const rssUrl = `https://news.google.com/rss/search?q=${encodeURIComponent(query)}&hl=pt-BR&gl=BR&ceid=BR:pt-419`;
-    const res = await fetchWithTimeout(rssUrl, {}, 2000);
-    if (!res.ok) return fallbackList;
-    const xml = await res.text();
-    const items = [...xml.matchAll(/<item>([\s\S]*?)<\/item>/g)];
-    const titles = [];
-    for (const match of items) {
-      const titleMatch = match[1].match(/<title>([\s\S]*?)<\/title>/);
-      if (titleMatch && titleMatch[1]) {
-        const clean = decodeXmlEntities(titleMatch[1]).replace(/\s+-\s+[^-]+$/, '').trim();
-        if (clean && !titles.includes(clean)) {
-          titles.push(clean);
-        }
-      }
-      if (titles.length >= 6) break;
+function parseRssItemsWithRecency(xml, maxAgeHours = 72) {
+  const items = [...xml.matchAll(/<item>([\s\S]*?)<\/item>/g)];
+  const nowMs = Date.now();
+  const maxAgeMs = maxAgeHours * 3600 * 1000;
+  const parsed = [];
+
+  for (const match of items) {
+    const block = match[1];
+    const titleMatch = block.match(/<title>([\s\S]*?)<\/title>/);
+    if (!titleMatch || !titleMatch[1]) continue;
+
+    const cleanTitle = decodeXmlEntities(titleMatch[1]).replace(/\s+-\s+[^-]+$/, '').trim();
+    if (!cleanTitle) continue;
+
+    const pubDateMatch = block.match(/<pubDate>([\s\S]*?)<\/pubDate>/);
+    const pubTime = pubDateMatch && pubDateMatch[1] ? Date.parse(pubDateMatch[1].trim()) : NaN;
+
+    if (!Number.isNaN(pubTime) && (nowMs - pubTime) > maxAgeMs) {
+      continue;
     }
-    return titles.length > 0 ? titles : fallbackList;
-  } catch (_) {
-    return fallbackList;
+
+    parsed.push({
+      title: cleanTitle,
+      pubTime: Number.isNaN(pubTime) ? 0 : pubTime
+    });
   }
+
+  parsed.sort((a, b) => b.pubTime - a.pubTime);
+
+  const uniqueTitles = [];
+  for (const entry of parsed) {
+    if (!uniqueTitles.includes(entry.title)) {
+      uniqueTitles.push(entry.title);
+    }
+    if (uniqueTitles.length >= 6) break;
+  }
+
+  return uniqueTitles;
+}
+
+async function fetchGoogleRssHeadlines(baseQuery, fallbackList, maxAgeHours = 72) {
+  const windows = ['when:2d', 'when:5d'];
+  for (const win of windows) {
+    try {
+      const fullQuery = `${baseQuery} ${win}`;
+      const rssUrl = `https://news.google.com/rss/search?q=${encodeURIComponent(fullQuery)}&hl=pt-BR&gl=BR&ceid=BR:pt-419`;
+      const res = await fetchWithTimeout(rssUrl, {}, 2000);
+      if (!res.ok) continue;
+      const xml = await res.text();
+      const recentTitles = parseRssItemsWithRecency(xml, maxAgeHours);
+      if (recentTitles.length >= 2) {
+        return recentTitles;
+      }
+    } catch (_) {}
+  }
+  return fallbackList;
 }
 
 function compareByScoreThenLiquidity(a, b, scoreKey = 'finalScore') {
@@ -242,7 +276,6 @@ function evaluateStockCandidate(raw, headlines) {
     parts.push('Abaixo MM20 (-3)');
   }
 
-  // Controle de segurança: favorece tendência saudável (0,3% a 3,2%) e penaliza papéis muito baratos/voláteis
   if (changePct >= 0.3 && changePct <= 3.2) {
     const bonus = changePct >= 1.0 ? 4 : 2;
     baseScore += bonus;
@@ -486,7 +519,6 @@ function applyAiAdjustmentsToList(candidates, aiItems, prevAdjustmentsMap, prevO
     const linkedHeadline = resolveHeadlineReference(ai.headlineRef, headlinesList) || item.breakdown.matchedHeadline || null;
 
     let rawDelta = Number(ai.delta ?? 0);
-    // Trava: sem manchete vinculada ou papel de baixa cotação (< R$5), não permite bônus positivo arbitrário
     if (rawDelta > 0 && !linkedHeadline) {
       rawDelta = 0;
     }
@@ -827,9 +859,9 @@ export default async function handler(req, res) {
   const brapiToken = process.env.BRAPI_TOKEN || '';
 
   const [headlines, fiiHeadlines, cryptoHeadlines, cryptoQuotes] = await Promise.all([
-    fetchGoogleRssHeadlines('Ibovespa B3 acoes mercado financeiro hoje', FALLBACK_HEADLINES),
-    fetchGoogleRssHeadlines('fundos imobiliarios IFIX FIIs dividendos B3 hoje', FALLBACK_FII_HEADLINES),
-    fetchGoogleRssHeadlines('Bitcoin criptomoedas mercado cripto hoje', FALLBACK_CRYPTO_HEADLINES),
+    fetchGoogleRssHeadlines('Ibovespa B3 acoes mercado financeiro', FALLBACK_HEADLINES, 72),
+    fetchGoogleRssHeadlines('fundos imobiliarios IFIX FIIs dividendos', FALLBACK_FII_HEADLINES, 72),
+    fetchGoogleRssHeadlines('Bitcoin criptomoedas mercado cripto', FALLBACK_CRYPTO_HEADLINES, 36),
     fetchCryptoQuotes()
   ]);
 
