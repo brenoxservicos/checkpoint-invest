@@ -49,13 +49,23 @@ const STOCK_FALLBACK_LIST = [
   { symbol: 'ABEV3', name: 'AMBEV S.A.', price: 12.64, changePct: 0.48, volume: 22000000, marketCap: 198000000000 },
   { symbol: 'BBAS3', name: 'BANCO DO BRASIL ON', price: 28.90, changePct: 0.65, volume: 18000000, marketCap: 165000000000 },
   { symbol: 'BBDC4', name: 'BRADESCO PN', price: 14.82, changePct: -0.45, volume: 29000000, marketCap: 150000000000 },
+  { symbol: 'ITSA4', name: 'ITAUSA PN', price: 10.45, changePct: 0.58, volume: 21000000, marketCap: 112000000000 },
   { symbol: 'SUZB3', name: 'SUZANO ON', price: 59.80, changePct: -0.60, volume: 5800000, marketCap: 76000000000 },
   { symbol: 'RDOR3', name: 'REDE DOR ON', price: 29.85, changePct: 0.41, volume: 5400000, marketCap: 68000000000 },
   { symbol: 'B3SA3', name: 'B3 S.A.', price: 11.95, changePct: 0.84, volume: 31000000, marketCap: 66000000000 },
+  { symbol: 'VIVT3', name: 'TELEFONICA BRASIL ON', price: 51.20, changePct: 0.42, volume: 3900000, marketCap: 84000000000 },
+  { symbol: 'ELET3', name: 'ELETROBRAS ON', price: 39.60, changePct: 0.88, volume: 9500000, marketCap: 91000000000 },
   { symbol: 'RENT3', name: 'LOCALIZA ON', price: 42.30, changePct: 1.12, volume: 8500000, marketCap: 45000000000 },
   { symbol: 'EQTL3', name: 'EQUATORIAL ON', price: 34.10, changePct: 0.52, volume: 6500000, marketCap: 42000000000 },
   { symbol: 'PRIO3', name: 'PETRORIO ON', price: 44.15, changePct: 1.85, volume: 11000000, marketCap: 39000000000 },
   { symbol: 'GGBR4', name: 'GERDAU PN', price: 19.45, changePct: 0.98, volume: 10500000, marketCap: 38000000000 },
+  { symbol: 'SBSP3', name: 'SABESP ON', price: 96.40, changePct: 0.64, volume: 4800000, marketCap: 65000000000 },
+  { symbol: 'EMBR3', name: 'EMBRAER ON', price: 54.80, changePct: 1.45, volume: 7900000, marketCap: 40000000000 },
+  { symbol: 'RADL3', name: 'RAIADROGASIL ON', price: 24.90, changePct: 0.35, volume: 7400000, marketCap: 42000000000 },
+  { symbol: 'TIMS3', name: 'TIM ON', price: 17.85, changePct: 0.51, volume: 8100000, marketCap: 43000000000 },
+  { symbol: 'RAIL3', name: 'RUMO ON', price: 21.30, changePct: 0.75, volume: 9800000, marketCap: 39500000000 },
+  { symbol: 'CMIG4', name: 'CEMIG PN', price: 11.40, changePct: 0.62, volume: 14200000, marketCap: 32500000000 },
+  { symbol: 'CPLE6', name: 'COPEL PNB', price: 10.25, changePct: 0.49, volume: 12600000, marketCap: 30500000000 },
   { symbol: 'VBBR3', name: 'VIBRA ENERGIA ON', price: 23.70, changePct: 0.76, volume: 7200000, marketCap: 26000000000 }
 ];
 
@@ -87,6 +97,21 @@ const FALLBACK_CRYPTO_HEADLINES = [
   'Bitcoin e principais criptomoedas operam 24/7 com foco em liquidez global e volatilidade intradiária'
 ];
 
+const NOISE_REGEX = /\b(futebol|brasileir[aã]o|flamengo|palmeiras|corinthians|botafogo|vasco|gr[eê]mio|inter|s[aã]o paulo|tite|ney|nba|ufc|novela|bbb|show|setlist|filme|filmes|s[eé]rie|cinema|hor[oó]scopo|receita|trilha|homic[ií]dio|acidente)\b/i;
+
+const CATEGORY_ALLOW_REGEX = {
+  stocks: /\b(ibovespa|b3|bolsa|a[cç][oõ]es|a[cç][aã]o|mercado financeiro|selic|juros|d[oó]lar|copom|ipca|infla[cç][aã]o|petrobras|petr4|vale|vale3|ita[uú]|itub4|bradesco|bbdc4|banco do brasil|bbas3|weg|wege3|ambev|abev3|dividendos|balan[cç]o|lucro|investidor|wall street|nasdaq|s&p)\b/i,
+  fiis: /\b(fii|fiis|fundo imobili[aá]rio|fundos imobili[aá]rios|ifix|p\/vp|dividend yield|dividendo|provento|cota|cotistas|mxrf11|hglg11|kncr11|xpml11|xplg11|btlg11|visc11|cpts11|trxf11|alzr11|irdm11|snel11|lajes|galp[oõ]es|shoppings|imobili[aá]rio)\b/i,
+  crypto: /\b(bitcoin|btc|ethereum|eth|solana|sol|cripto|criptomoeda|criptomoedas|blockchain|binance|coinbase|etf|altcoin|xrp|ripple|bnb|dogecoin|cardano|defi|stablecoin|usdt|token)\b/i
+};
+
+function isRelevantFinanceHeadline(title, category = 'stocks') {
+  if (!title || title.length < 18) return false;
+  if (NOISE_REGEX.test(title)) return false;
+  const allowRegex = CATEGORY_ALLOW_REGEX[category] || CATEGORY_ALLOW_REGEX.stocks;
+  return allowRegex.test(title);
+}
+
 async function fetchWithTimeout(url, options = {}, timeoutMs = 2600) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -110,7 +135,7 @@ function decodeXmlEntities(text = '') {
     .trim();
 }
 
-function parseRssItemsWithRecency(xml, maxAgeHours = 72) {
+function parseRssItemsWithRecency(xml, category, maxAgeHours = 96, maxItems = 15) {
   const items = [...xml.matchAll(/<item>([\s\S]*?)<\/item>/g)];
   const nowMs = Date.now();
   const maxAgeMs = maxAgeHours * 3600 * 1000;
@@ -122,7 +147,7 @@ function parseRssItemsWithRecency(xml, maxAgeHours = 72) {
     if (!titleMatch || !titleMatch[1]) continue;
 
     const cleanTitle = decodeXmlEntities(titleMatch[1]).replace(/\s+-\s+[^-]+$/, '').trim();
-    if (!cleanTitle) continue;
+    if (!isRelevantFinanceHeadline(cleanTitle, category)) continue;
 
     const pubDateMatch = block.match(/<pubDate>([\s\S]*?)<\/pubDate>/);
     const pubTime = pubDateMatch && pubDateMatch[1] ? Date.parse(pubDateMatch[1].trim()) : NaN;
@@ -144,28 +169,40 @@ function parseRssItemsWithRecency(xml, maxAgeHours = 72) {
     if (!uniqueTitles.includes(entry.title)) {
       uniqueTitles.push(entry.title);
     }
-    if (uniqueTitles.length >= 6) break;
+    if (uniqueTitles.length >= maxItems) break;
   }
 
   return uniqueTitles;
 }
 
-async function fetchGoogleRssHeadlines(baseQuery, fallbackList, maxAgeHours = 72) {
-  const windows = ['when:2d', 'when:5d'];
-  for (const win of windows) {
-    try {
-      const fullQuery = `${baseQuery} ${win}`;
-      const rssUrl = `https://news.google.com/rss/search?q=${encodeURIComponent(fullQuery)}&hl=pt-BR&gl=BR&ceid=BR:pt-419`;
-      const res = await fetchWithTimeout(rssUrl, {}, 2000);
-      if (!res.ok) continue;
-      const xml = await res.text();
-      const recentTitles = parseRssItemsWithRecency(xml, maxAgeHours);
-      if (recentTitles.length >= 2) {
-        return recentTitles;
+async function fetchGoogleRssHeadlines(queriesList, category, fallbackList, maxAgeHours = 96, maxItems = 15) {
+  const collected = [];
+
+  const responses = await Promise.all(
+    queriesList.map(async q => {
+      try {
+        const rssUrl = `https://news.google.com/rss/search?q=${encodeURIComponent(q)}&hl=pt-BR&gl=BR&ceid=BR:pt-419`;
+        const res = await fetchWithTimeout(rssUrl, {}, 2100);
+        if (!res.ok) return [];
+        const xml = await res.text();
+        return parseRssItemsWithRecency(xml, category, maxAgeHours, maxItems);
+      } catch (_) {
+        return [];
       }
-    } catch (_) {}
+    })
+  );
+
+  for (const list of responses) {
+    for (const title of list) {
+      if (!collected.includes(title)) {
+        collected.push(title);
+      }
+      if (collected.length >= maxItems) break;
+    }
+    if (collected.length >= maxItems) break;
   }
-  return fallbackList;
+
+  return collected.length >= 2 ? collected : fallbackList;
 }
 
 function compareByScoreThenLiquidity(a, b, scoreKey = 'finalScore') {
@@ -480,7 +517,7 @@ async function fetchStocksAndFiisFromBrapi(token, stockHeadlines, fiiHeadlines) 
 function buildMarketFingerprint(topStocks, topFiis, stockHeadlines, fiiHeadlines) {
   const sPart = topStocks.map(s => `${s.symbol}:${s.price}:${s.baseScore}`).join('|');
   const fPart = topFiis.map(f => `${f.symbol}:${f.price}:${f.baseScore}`).join('|');
-  const hPart = [...stockHeadlines.slice(0, 3), ...fiiHeadlines.slice(0, 2)].join('||');
+  const hPart = [...stockHeadlines.slice(0, 4), ...fiiHeadlines.slice(0, 3)].join('||');
   return `${sPart}##${fPart}##${hPart}`;
 }
 
@@ -604,8 +641,8 @@ async function runCombinedGeminiRanking(topStocks15, topFiis12, stockHeadlines, 
     };
   });
 
-  const indexedStockHeadlines = stockHeadlines.slice(0, 6).map((h, i) => `[${i}] ${h}`);
-  const indexedFiiHeadlines = fiiHeadlines.slice(0, 6).map((h, i) => `[${i}] ${h}`);
+  const indexedStockHeadlines = stockHeadlines.slice(0, 15).map((h, i) => `[${i}] ${h}`);
+  const indexedFiiHeadlines = fiiHeadlines.slice(0, 15).map((h, i) => `[${i}] ${h}`);
 
   const prompt = [
     'Você é analista conservador do CheckPoint Invest. Avalie as 10 AÇÕES B3 e os 10 FIIs cruzando indicadores e as manchetes numeradas.',
@@ -619,7 +656,7 @@ async function runCombinedGeminiRanking(topStocks15, topFiis12, stockHeadlines, 
     'ACOES:', JSON.stringify(compactStocks),
     'MANCHETES_FIIS:', JSON.stringify(indexedFiiHeadlines),
     'FIIS:', JSON.stringify(compactFiis),
-    'MANCHETES_CRIPTO:', JSON.stringify(cryptoHeadlines.slice(0, 3))
+    'MANCHETES_CRIPTO:', JSON.stringify(cryptoHeadlines.slice(0, 6))
   ].join('\n');
 
   const modelTimeouts = [6500, 2200];
@@ -859,9 +896,36 @@ export default async function handler(req, res) {
   const brapiToken = process.env.BRAPI_TOKEN || '';
 
   const [headlines, fiiHeadlines, cryptoHeadlines, cryptoQuotes] = await Promise.all([
-    fetchGoogleRssHeadlines('Ibovespa B3 acoes mercado financeiro', FALLBACK_HEADLINES, 72),
-    fetchGoogleRssHeadlines('fundos imobiliarios IFIX FIIs dividendos', FALLBACK_FII_HEADLINES, 72),
-    fetchGoogleRssHeadlines('Bitcoin criptomoedas mercado cripto', FALLBACK_CRYPTO_HEADLINES, 36),
+    fetchGoogleRssHeadlines(
+      [
+        '"Ibovespa" OR "B3" OR "ações" bolsa mercado financeiro when:3d',
+        '"Petrobras" OR "Vale" OR "Itaú" OR "Bradesco" OR "WEG" ações B3 when:3d'
+      ],
+      'stocks',
+      FALLBACK_HEADLINES,
+      96,
+      15
+    ),
+    fetchGoogleRssHeadlines(
+      [
+        '"fundos imobiliários" OR "IFIX" OR "FIIs" dividendos B3 when:5d',
+        '"MXRF11" OR "HGLG11" OR "KNCR11" OR "XPML11" OR "fundo imobiliário" when:5d'
+      ],
+      'fiis',
+      FALLBACK_FII_HEADLINES,
+      120,
+      15
+    ),
+    fetchGoogleRssHeadlines(
+      [
+        '"Bitcoin" OR "criptomoedas" OR "Ethereum" mercado cripto when:2d',
+        '"Bitcoin" OR "Solana" OR "XRP" OR "ETF" criptomoedas when:2d'
+      ],
+      'crypto',
+      FALLBACK_CRYPTO_HEADLINES,
+      48,
+      15
+    ),
     fetchCryptoQuotes()
   ]);
 
