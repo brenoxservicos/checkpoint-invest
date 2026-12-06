@@ -100,7 +100,7 @@ const FALLBACK_CRYPTO_HEADLINES = [
 const NOISE_REGEX = /\b(futebol|brasileir[aã]o|flamengo|palmeiras|corinthians|botafogo|vasco|gr[eê]mio|inter|s[aã]o paulo|tite|ney|nba|ufc|novela|bbb|show|setlist|filme|filmes|s[eé]rie|cinema|hor[oó]scopo|receita|trilha|homic[ií]dio|acidente)\b/i;
 
 const CATEGORY_ALLOW_REGEX = {
-  stocks: /\b(ibovespa|b3|bolsa|a[cç][oõ]es|a[cç][aã]o|mercado financeiro|selic|juros|d[oó]lar|copom|ipca|infla[cç][aã]o|petrobras|petr4|vale|vale3|gerdau|ggbr4|min[eé]rio|siderurgia|ita[uú]|itub4|bradesco|bbdc4|banco do brasil|bbas3|weg|wege3|ambev|abev3|dividendos|balan[cç]o|lucro|investidor|wall street|nasdaq|s&p)\b/i,
+  stocks: /\b(ibovespa|b3|bolsa|a[cç][oõ]es|a[cç][aã]o|mercado financeiro|selic|juros|d[oó]lar|copom|ipca|infla[cç][aã]o|petrobras|petr4|petr3|vale|vale3|gerdau|ggbr4|min[eé]rio|siderurgia|ita[uú]|itub4|bradesco|bbdc4|banco do brasil|bbas3|bancos|weg|wege3|ambev|abev3|eletrobras|elet3|energia|saneamento|sabesp|sa[uú]de|rede d'or|dividendos|balan[cç]o|lucro|investidor|wall street|nasdaq|s&p)\b/i,
   fiis: /\b(fii|fiis|fundo imobili[aá]rio|fundos imobili[aá]rios|ifix|p\/vp|cotistas|mxrf11|hglg11|kncr11|xpml11|xplg11|btlg11|visc11|cpts11|trxf11|alzr11|irdm11|snel11|lajes corporativas|galp[oõ]es log[ií]sticos|fiagro|clube fii)\b/i,
   crypto: /\b(bitcoin|btc|ethereum|eth|solana|sol|cripto|criptomoeda|criptomoedas|blockchain|binance|coinbase|etf|altcoin|xrp|ripple|bnb|dogecoin|cardano|defi|stablecoin|usdt|token)\b/i
 };
@@ -558,10 +558,10 @@ function applyAiAdjustmentsToList(candidates, aiItems, prevAdjustmentsMap, prevO
     const ai = map.get(item.symbol) || prevAdjustmentsMap.get(item.symbol);
     if (!ai) return item;
 
-    const linkedHeadline = resolveHeadlineReference(ai.headlineRef, headlinesList) || item.breakdown.matchedHeadline || null;
-
+    const aiHeadline = resolveHeadlineReference(ai.headlineRef, headlinesList);
     let rawDelta = Number(ai.delta ?? 0);
-    if (rawDelta !== 0 && !linkedHeadline) {
+
+    if (rawDelta !== 0 && !aiHeadline && !item.breakdown.matchedHeadline) {
       rawDelta = 0;
     }
     if (rawDelta > 0 && item.isLowPriceHighRisk) {
@@ -569,6 +569,10 @@ function applyAiAdjustmentsToList(candidates, aiItems, prevAdjustmentsMap, prevO
     }
 
     const clampedDelta = Math.max(-4, Math.min(4, Math.round(rawDelta)));
+    const linkedHeadline = clampedDelta !== 0
+      ? (aiHeadline || item.breakdown.matchedHeadline || null)
+      : (item.breakdown.matchedHeadline || null);
+
     const finalScore = Math.max(52, Math.min(98, item.baseScore + clampedDelta));
     const aiReason = String(ai.reason || '').trim() || (
       clampedDelta !== 0
@@ -652,8 +656,8 @@ async function runCombinedGeminiRanking(topStocks15, topFiis12, stockHeadlines, 
   const prompt = [
     'Você é analista do CheckPoint Invest. Avalie as 10 AÇÕES B3 e os 10 FIIs cruzando indicadores e as manchetes numeradas.',
     'REGRAS DE IMPACTO POR ATIVO E SETOR:',
-    '1. Aplique "d" de -3 a +3 quando houver manchete diretamente sobre o ativo OU sobre a cadeia do seu setor (ex: minério de ferro/aço impacta VALE3 e GGBR4; petróleo impacta PETR4 e PRIO3; bancos/Selic/crédito impactam ITUB4, BBDC4 e BBAS3; energia impacta ELET3, CMIG4 e CPLE6; IFIX/juros/dividendos impactam FIIs do segmento correspondente).',
-    '2. Se não houver manchete do ativo nem relação setorial clara, defina "d": 0 e "h": -1.',
+    '1. Aplique "d" de -3 a +3 quando houver manchete diretamente sobre o ativo OU sobre o seu setor (ex: minério/aço impacta VALE3 e GGBR4; petróleo impacta PETR4, PETR3 e PRIO3; bancos/Selic/crédito impactam ITUB4, BBDC4 e BBAS3; energia impacta ELET3, CMIG4 e CPLE6; saúde impacta RDOR3 e SAUD3; IFIX/juros/dividendos impactam FIIs do segmento correspondente).',
+    '2. Se não houver manchete do ativo nem relação setorial direta, defina obrigatoriamente "d": 0 e "h": -1 (nunca vincule manchete de outro assunto quando d=0).',
     '3. Quando aplicar "d" != 0, informe o índice da manchete em "h" (ex: 0, 1, 2) e explique objetivamente em "r" a ligação com o ativo ou setor.',
     '4. Se "prevDelta" existir e não houver manchete nova mudando o cenário, mantenha o mesmo "d".',
     'Responda APENAS JSON válido: {"acoes":[{"s":"","d":0,"h":-1,"v":"","m":"","r":""}],"fiis":[{"s":"","d":0,"h":-1,"v":"","m":"","r":""}],"dt":{"BTC":"","ETH":"","SOL":""}}',
@@ -904,7 +908,8 @@ export default async function handler(req, res) {
     fetchGoogleRssHeadlines(
       [
         '"Ibovespa" OR "B3" OR "ações" bolsa mercado financeiro when:3d',
-        '"Petrobras" OR "Vale" OR "Gerdau" OR "Itaú" OR "WEG" ações B3 when:3d'
+        '"Petrobras" OR "Vale" OR "Gerdau" OR "Itaú" OR "WEG" ações B3 when:3d',
+        '"energia elétrica" OR "bancos" OR "siderurgia" OR "saneamento" ações B3 when:3d'
       ],
       'stocks',
       FALLBACK_HEADLINES,
