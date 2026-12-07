@@ -117,6 +117,24 @@ const SIMILARITY_STOPWORDS = new Set([
   'quarta', 'quinta', 'sexta', 'mercado', 'bolsa', 'ibovespa', 'bitcoin', 'criptomoedas'
 ]);
 
+function inferStockSector(symbol = '', name = '') {
+  const s = String(symbol).toUpperCase();
+  const n = String(name).toUpperCase();
+  if (/^(PETR|PRIO|RECV|BRAV|CSAN|VBBR|UGPA|RAIZ)/.test(s) || /PETRO|VIBRA|ULTRAPAR|RAIZEN/.test(n)) return 'Petróleo/Combustíveis';
+  if (/^(VALE|GGBR|CSNA|USIM|GOAU|CMIN|BRAP)/.test(s) || /VALE|GERDAU|SIDER|MINER/.test(n)) return 'Mineração/Siderurgia';
+  if (/^(ITUB|BBDC|BBAS|ITSA|SANB|BPAC|B3SA|BBSE|CXSE|IRBR)/.test(s) || /BANCO|ITAU|BRADESCO|SEGUR|B3/.test(n)) return 'Financeiro/Juros';
+  if (/^(ELET|CMIG|CPLE|EQTL|ENGI|ENEV|EGIE|CPFE|TAEE|TRPL|SBSP|SAPR|CSMG)/.test(s) || /ENERG|ELETRO|CEMIG|COPEL|SABESP|SANEAM/.test(n)) return 'Energia/Utilities';
+  if (/^(RADL|RDOR|HAPV|FLRY|HYPE|QUAL)/.test(s) || /DROGA|DOR|SAUDE|FLEURY|HYPERA/.test(n)) return 'Saúde/Farma';
+  if (/^(MGLU|LREN|CEAB|ASAI|CRFB|AMER|SMFT|NTCO|ALPA|VIVA|PETZ|AZZA|SOMA|ARZZ)/.test(s) || /MAGAZ|RENNER|CEA|ASSAI|VAREJ|MODA/.test(n)) return 'Varejo/Consumo';
+  if (/^(RENT|MOVI|VAMO|RAIL|CCRO|ECOR|AZUL|GOLL|EMBR|WEGE)/.test(s) || /LOCALIZA|MOVIDA|RUMO|EMBRAER|WEG/.test(n)) return 'Transporte/Indústria';
+  if (/^(JBSS|BRFS|MRFG|BEEF|SLCE|SMTO|AGRO)/.test(s) || /JBS|BRF|MARFRIG|MINERVA|AGRO/.test(n)) return 'Frigoríficos/Agro';
+  if (/^(CYRE|MRVE|EZTC|DIRR|EVEN|CURY|TEND|MULT|IGTI|ALSO)/.test(s) || /CYRELA|MRV|CONSTR|MALLS|SHOPPING/.test(n)) return 'Construção/Imobiliário';
+  if (/^(COGN|YDUQ|ANIM|SEER)/.test(s) || /COGNA|YDUQS|EDUC/.test(n)) return 'Educação/Juros';
+  if (/^(VIVT|TIMS|TOTS|LWSA|INTB)/.test(s) || /TELEF|TIM|TOTVS/.test(n)) return 'Telecom/Tech';
+  if (/^(SUZB|KLBN)/.test(s) || /SUZANO|KLABIN/.test(n)) return 'Papel/Celulose';
+  return 'Ações B3/Macro';
+}
+
 function extractHeadlineTokens(title = '') {
   const normalized = String(title)
     .toLowerCase()
@@ -336,6 +354,7 @@ function findMatchingHeadline(symbol, name, headlines) {
 function evaluateStockCandidate(raw, headlines) {
   const symbol = String(raw.stock || raw.symbol || '').toUpperCase();
   const name = raw.name || raw.shortName || symbol;
+  const sector = inferStockSector(symbol, name);
   const price = Number(raw.close || raw.regularMarketPrice || raw.price || 0);
   const changePct = Number(raw.change ?? raw.regularMarketChangePercent ?? raw.changePct ?? 0);
   const volume = Number(raw.volume || 0);
@@ -418,6 +437,7 @@ function evaluateStockCandidate(raw, headlines) {
   return {
     symbol,
     name,
+    sector,
     price,
     changePct,
     volume,
@@ -682,8 +702,8 @@ async function callSingleGeminiModel(apiKey, modelName, prompt, timeoutMs = 7500
       body: JSON.stringify({
         contents: [{ parts: [{ text: prompt }] }],
         generationConfig: {
-          temperature: 0,
-          maxOutputTokens: 400,
+          temperature: 0.1,
+          maxOutputTokens: 650,
           responseMimeType: 'application/json'
         }
       })
@@ -763,6 +783,7 @@ async function runCombinedGeminiRanking(topStocks15, topFiis12, stockHeadlines, 
 
   const compactStocks = topStocks15.slice(0, 10).map(s => ({
     s: s.symbol,
+    setor: s.sector,
     c: Number(s.changePct.toFixed(1)),
     rsi: s.rsi14,
     b: s.baseScore
@@ -772,21 +793,26 @@ async function runCombinedGeminiRanking(topStocks15, topFiis12, stockHeadlines, 
     s: f.symbol,
     seg: f.segment,
     pvp: f.pvp,
+    dy: f.dy12m,
     b: f.baseScore
   }));
 
-  const indexedStockHeadlines = stockHeadlines.slice(0, 6).map((h, i) => `[${i}] ${h}`);
-  const indexedFiiHeadlines = fiiHeadlines.slice(0, 5).map((h, i) => `[${i}] ${h}`);
+  const indexedStockHeadlines = stockHeadlines.slice(0, 10).map((h, i) => `[${i}] ${h}`);
+  const indexedFiiHeadlines = fiiHeadlines.slice(0, 8).map((h, i) => `[${i}] ${h}`);
 
   const prompt = [
-    'Analista CheckPoint Invest. Cruze ACOES e FIIS com as manchetes numeradas.',
-    'Regras: retorne APENAS itens com impacto direto/setorial ("d" de -3 a +3; petróleo=PETR4/PETR3/PRIO3; minério/aço=VALE3/GGBR4; bancos/Selic=ITUB4/BBDC4/BBAS3; energia=ELET3/CMIG4/CPLE6; saúde=RDOR3; IFIX/juros=FIIs). Sem relação, omita o ativo.',
+    'Analista CheckPoint Invest. Cruze ACOES e FIIS com as manchetes numeradas usando o ticker E o setor/segmento de cada ativo.',
+    'Regras de calibragem:',
+    '- Avalie todos os 10 ativos de ACOES e 10 de FIIS. Sempre que houver impacto direto no ativo OU impacto setorial/macro plausível (juros/Selic/fiscal afetam Financeiro, Varejo, Construção, Educação e FIIs de Papel/Tijolo; Ibovespa/fluxo afeta blue chips; dividendos/proventos afetam FIIs), atribua "d" diferente de 0.',
+    '- Use -1 ou +1 para impacto setorial/macro indireto, e -2/-3 ou +2/+3 para catalisador direto no ativo ou setor.',
+    '- Omita apenas os ativos que realmente não tenham qualquer vínculo com nenhuma manchete.',
+    '- "h" deve ser o índice inteiro da manchete mais relevante (ex: 0, 1, 2...). "r" deve explicar objetivamente o impacto em 1 frase curta.',
     'JSON: {"acoes":[{"s":"","d":0,"h":0,"r":""}],"fiis":[{"s":"","d":0,"h":0,"r":""}],"dt":{"BTC":"","ETH":"","SOL":""}}',
     'B3_NEWS:', JSON.stringify(indexedStockHeadlines),
     'ACOES:', JSON.stringify(compactStocks),
     'FII_NEWS:', JSON.stringify(indexedFiiHeadlines),
     'FIIS:', JSON.stringify(compactFiis),
-    'CRIPTO_NEWS:', JSON.stringify(cryptoHeadlines.slice(0, 3))
+    'CRIPTO_NEWS:', JSON.stringify(cryptoHeadlines.slice(0, 4))
   ].join('\n');
 
   try {
