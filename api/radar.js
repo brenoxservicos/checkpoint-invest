@@ -1,13 +1,18 @@
 const GEMINI_MODELS = [
-  'gemini-3.1-flash-lite-preview',
-  'gemini-2.5-flash-lite'
+  'gemini-2.5-flash-lite',
+  'gemini-3.1-flash-lite-preview'
 ];
+
+const AI_CACHE_TTL_MS = 20 * 60 * 1000;
+const SNAPSHOT_TTL_MS = 3 * 60 * 1000;
 
 let lastRadarSnapshot = {
   timestamp: 0,
+  aiTimestamp: 0,
   fingerprint: '',
   stockAdjustments: new Map(),
   fiiAdjustments: new Map(),
+  cryptoNotes: {},
   previousStockOrder: [],
   previousFiiOrder: [],
   payload: null
@@ -386,10 +391,10 @@ function evaluateStockCandidate(raw, headlines) {
     parts.push(`Solidez preço (+2)`);
   }
 
-  const matchedHeadline = findMatchingHeadline(symbol, name, headlines);
+  const candidateHeadline = findMatchingHeadline(symbol, name, headlines);
   let newsBonus = 0;
-  if (matchedHeadline) {
-    const hl = matchedHeadline.toLowerCase();
+  if (candidateHeadline) {
+    const hl = candidateHeadline.toLowerCase();
     if (/recorde|alta|lucro|dividendo|aprova|expans|contrato|melhora|sobe|dispara/.test(hl)) {
       newsBonus = 2;
       parts.push('Manchete favorável (+2)');
@@ -407,9 +412,8 @@ function evaluateStockCandidate(raw, headlines) {
       : initialScore >= 78
         ? 'Tendência Saudável'
         : 'Acompanhamento';
-  const summary = matchedHeadline
-    ? `${verdict} (RSI ${rsi14}). Em destaque: ${matchedHeadline}.`
-    : `${verdict} com RSI(14) em ${rsi14} e leitura técnica alinhada ao fluxo da B3.`;
+
+  const summary = `${verdict} com RSI(14) em ${rsi14} e leitura técnica alinhada ao fluxo da B3.`;
 
   return {
     symbol,
@@ -427,11 +431,12 @@ function evaluateStockCandidate(raw, headlines) {
     finalScore: initialScore,
     verdict,
     summary,
+    _candidateHeadline: candidateHeadline,
     breakdown: {
       formulaText: parts.join(' • '),
       aiDelta: 0,
       aiReason: 'Avaliação técnica e setorial concluída.',
-      matchedHeadline
+      matchedHeadline: null
     }
   };
 }
@@ -473,10 +478,10 @@ function evaluateFiiCandidate(item, headlines) {
     parts.push(`DY ${dy12m.toFixed(1)}% (+1)`);
   }
 
-  const matchedHeadline = findMatchingHeadline(item.symbol, item.name, headlines);
+  const candidateHeadline = findMatchingHeadline(item.symbol, item.name, headlines);
   let newsBonus = 0;
-  if (matchedHeadline) {
-    const hl = matchedHeadline.toLowerCase();
+  if (candidateHeadline) {
+    const hl = candidateHeadline.toLowerCase();
     if (/dividendo|rendimento|locacao|contrato|expans|alta|lucro|aporte/.test(hl)) {
       newsBonus = 2;
       parts.push('Notícia FII favorável (+2)');
@@ -488,9 +493,7 @@ function evaluateFiiCandidate(item, headlines) {
 
   const initialScore = Math.max(52, Math.min(95, baseScore + newsBonus));
   const verdict = pvp < 1.0 ? 'Desconto Patrimonial' : 'Renda Recorrente';
-  const summary = matchedHeadline
-    ? `P/VP ${pvp.toFixed(2)} e DY 12m de ${dy12m.toFixed(1)}%. Manchete: ${matchedHeadline}.`
-    : `P/VP ${pvp.toFixed(2)} com rendimento estimado em ${dy12m.toFixed(1)}% a.a. no segmento de ${item.segment}.`;
+  const summary = `P/VP ${pvp.toFixed(2)} com rendimento estimado em ${dy12m.toFixed(1)}% a.a. no segmento de ${item.segment}.`;
 
   return {
     symbol: item.symbol,
@@ -507,11 +510,12 @@ function evaluateFiiCandidate(item, headlines) {
     finalScore: initialScore,
     verdict,
     summary,
+    _candidateHeadline: candidateHeadline,
     breakdown: {
       formulaText: parts.join(' • '),
       aiDelta: 0,
       aiReason: 'Avaliação de P/VP, dividendos e notícias do IFIX concluída.',
-      matchedHeadline
+      matchedHeadline: null
     }
   };
 }
@@ -591,6 +595,21 @@ function resolveHeadlineReference(rawRef, headlinesList) {
   return null;
 }
 
+function sanitizeCardOutput(item) {
+  const { _candidateHeadline, ...cleanItem } = item;
+  if (!cleanItem.breakdown || Number(cleanItem.breakdown.aiDelta || 0) === 0) {
+    return {
+      ...cleanItem,
+      breakdown: {
+        ...cleanItem.breakdown,
+        aiDelta: 0,
+        matchedHeadline: null
+      }
+    };
+  }
+  return cleanItem;
+}
+
 function applyAiAdjustmentsToList(candidates, aiItems, prevAdjustmentsMap, prevOrder, headlinesList, targetCount) {
   const map = new Map();
   if (Array.isArray(aiItems)) {
@@ -603,42 +622,49 @@ function applyAiAdjustmentsToList(candidates, aiItems, prevAdjustmentsMap, prevO
 
   const enriched = candidates.map(item => {
     const ai = map.get(item.symbol) || prevAdjustmentsMap.get(item.symbol);
-    if (!ai) return item;
+    if (!ai) {
+      return sanitizeCardOutput(item);
+    }
 
     const aiHeadline = resolveHeadlineReference(ai.headlineRef, headlinesList);
     let rawDelta = Number(ai.delta ?? 0);
 
-    if (rawDelta !== 0 && !aiHeadline && !item.breakdown.matchedHeadline) {
+    if (rawDelta !== 0 && !aiHeadline && !item._candidateHeadline) {
       rawDelta = 0;
     }
     if (rawDelta > 0 && item.isLowPriceHighRisk) {
       rawDelta = 0;
     }
 
-    const clampedDelta = Math.max(-4, Math.min(4, Math.round(rawDelta)));
+    const clampedDelta = Math.max(-3, Math.min(3, Math.round(rawDelta)));
     const linkedHeadline = clampedDelta !== 0
-      ? (aiHeadline || item.breakdown.matchedHeadline || null)
-      : (item.breakdown.matchedHeadline || null);
+      ? (aiHeadline || item._candidateHeadline || null)
+      : null;
 
     const finalScore = Math.max(52, Math.min(98, item.baseScore + clampedDelta));
     const aiReason = String(ai.reason || '').trim() || (
       clampedDelta !== 0
         ? 'Ajuste setorial/ativo aplicado com base na manchete vinculada.'
-        : 'Sem catalisador setorial direto nesta leitura; pontuação base preservada.'
+        : 'Avaliação técnica e setorial concluída.'
     );
 
-    return {
+    const baseSummary = ai.summary ? String(ai.summary).trim() : item.summary;
+    const finalSummary = clampedDelta !== 0 && linkedHeadline && !baseSummary.includes(linkedHeadline)
+      ? `${baseSummary} Em destaque: ${linkedHeadline}.`
+      : baseSummary;
+
+    return sanitizeCardOutput({
       ...item,
       finalScore,
       verdict: ai.verdict ? String(ai.verdict).trim() : item.verdict,
-      summary: ai.summary ? String(ai.summary).trim() : item.summary,
+      summary: finalSummary,
       breakdown: {
         ...item.breakdown,
         aiDelta: clampedDelta,
         aiReason,
-        matchedHeadline: linkedHeadline || 'Sem notícia específica ou setorial vinculada (+0 pts).'
+        matchedHeadline: linkedHeadline
       }
-    };
+    });
   });
 
   const stabilized = applyHysteresisOrder(enriched, prevOrder, 'finalScore');
@@ -647,7 +673,35 @@ function applyAiAdjustmentsToList(candidates, aiItems, prevAdjustmentsMap, prevO
 
 async function runCombinedGeminiRanking(topStocks15, topFiis12, stockHeadlines, fiiHeadlines, cryptoHeadlines) {
   const apiKey = process.env.GEMINI_API_KEY;
-  const fallbackResult = {
+  const now = Date.now();
+
+  if (
+    lastRadarSnapshot.stockAdjustments.size > 0 &&
+    (now - lastRadarSnapshot.aiTimestamp) < AI_CACHE_TTL_MS
+  ) {
+    return {
+      topStocks10: applyAiAdjustmentsToList(
+        topStocks15,
+        [],
+        lastRadarSnapshot.stockAdjustments,
+        lastRadarSnapshot.previousStockOrder,
+        stockHeadlines,
+        10
+      ),
+      topFiis10: applyAiAdjustmentsToList(
+        topFiis12,
+        [],
+        lastRadarSnapshot.fiiAdjustments,
+        lastRadarSnapshot.previousFiiOrder,
+        fiiHeadlines,
+        10
+      ),
+      cryptoNotes: lastRadarSnapshot.cryptoNotes || {},
+      engineUsed: 'IA (Cache Ativo)'
+    };
+  }
+
+  const buildFallback = (reasonTag) => ({
     topStocks10: applyAiAdjustmentsToList(
       topStocks15,
       [],
@@ -664,13 +718,13 @@ async function runCombinedGeminiRanking(topStocks15, topFiis12, stockHeadlines, 
       fiiHeadlines,
       10
     ),
-    cryptoNotes: {},
+    cryptoNotes: lastRadarSnapshot.cryptoNotes || {},
     engineUsed: lastRadarSnapshot.stockAdjustments.size > 0
-      ? 'IA (Base Ancorada)'
-      : 'Triagem Técnica + Setorial'
-  };
+      ? `IA (Base Ancorada • ${reasonTag})`
+      : `Triagem Técnica + Setorial (${reasonTag})`
+  });
 
-  if (!apiKey) return fallbackResult;
+  if (!apiKey) return buildFallback('Sem GEMINI_API_KEY');
 
   const compactStocks = topStocks15.slice(0, 10).map(s => {
     const prev = lastRadarSnapshot.stockAdjustments.get(s.symbol);
@@ -715,11 +769,12 @@ async function runCombinedGeminiRanking(topStocks15, topFiis12, stockHeadlines, 
     'MANCHETES_CRIPTO:', JSON.stringify(cryptoHeadlines.slice(0, 6))
   ].join('\n');
 
-  const modelTimeouts = [6500, 2200];
+  const modelTimeouts = [4500, 3500];
+  let lastErrorTag = 'Timeout';
 
   for (let i = 0; i < GEMINI_MODELS.length; i++) {
     const modelName = GEMINI_MODELS[i];
-    const timeoutMs = modelTimeouts[i] || 2500;
+    const timeoutMs = modelTimeouts[i] || 3500;
     try {
       const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${encodeURIComponent(apiKey)}`;
       const res = await fetchWithTimeout(
@@ -737,12 +792,18 @@ async function runCombinedGeminiRanking(topStocks15, topFiis12, stockHeadlines, 
         timeoutMs
       );
 
-      if (!res.ok) continue;
+      if (!res.ok) {
+        lastErrorTag = `HTTP ${res.status}`;
+        continue;
+      }
 
       const payload = await res.json();
       const rawText = payload?.candidates?.[0]?.content?.parts?.[0]?.text || '';
       const jsonMatch = rawText.match(/\{[\s\S]*\}/);
-      if (!jsonMatch) continue;
+      if (!jsonMatch) {
+        lastErrorTag = 'JSON inválido';
+        continue;
+      }
 
       const parsed = JSON.parse(jsonMatch[0]);
       const normAcoes = (parsed.acoes || []).map(x => ({
@@ -762,7 +823,10 @@ async function runCombinedGeminiRanking(topStocks15, topFiis12, stockHeadlines, 
         reason: x.r
       }));
 
-      if (normAcoes.length === 0 && normFiis.length === 0) continue;
+      if (normAcoes.length === 0 && normFiis.length === 0) {
+        lastErrorTag = 'Lista vazia';
+        continue;
+      }
 
       for (const a of normAcoes) {
         if (a.symbol) {
@@ -792,21 +856,25 @@ async function runCombinedGeminiRanking(topStocks15, topFiis12, stockHeadlines, 
         10
       );
 
+      const cryptoNotes = parsed.dt && typeof parsed.dt === 'object' ? parsed.dt : {};
       lastRadarSnapshot.previousStockOrder = topStocks10.map(x => x.symbol);
       lastRadarSnapshot.previousFiiOrder = topFiis10.map(x => x.symbol);
+      lastRadarSnapshot.cryptoNotes = cryptoNotes;
+      lastRadarSnapshot.aiTimestamp = now;
 
       return {
         topStocks10,
         topFiis10,
-        cryptoNotes: parsed.dt && typeof parsed.dt === 'object' ? parsed.dt : {},
+        cryptoNotes,
         engineUsed: `IA (${modelName})`
       };
-    } catch (_) {
+    } catch (err) {
+      lastErrorTag = err?.name === 'AbortError' ? 'Timeout' : 'Erro de rede';
       continue;
     }
   }
 
-  return fallbackResult;
+  return buildFallback(lastErrorTag);
 }
 
 function formatSignedPct(val) {
@@ -918,7 +986,7 @@ function buildDayTradeSetups(topStocks, cryptoQuotes, cryptoHeadlines, cryptoNot
           ? `Leitura diária de SHORT com variação de ${chgLabel}, perda de força no range (${rangePos}%) e ${targetReason}.`
           : `Leitura diária de LONG com variação de ${chgLabel}, sustentação no range (${rangePos}%) e ${targetReason}.`,
         aiReason: stock.breakdown?.aiReason || null,
-        matchedHeadline: stock.breakdown?.matchedHeadline || null
+        matchedHeadline: aiDelta !== 0 ? (stock.breakdown?.matchedHeadline || null) : null
       }
     };
   });
@@ -952,7 +1020,10 @@ function buildDayTradeSetups(topStocks, cryptoQuotes, cryptoHeadlines, cryptoNot
     const stopPrice = price * (isShort ? (1 + stopPctNum / 100) : (1 - stopPctNum / 100));
 
     const dtFinal = Math.min(96, dtBase + Math.abs(aiDelta));
-    const headline = cryptoHeadlines[index % cryptoHeadlines.length] || null;
+    const directCryptoHeadline = aiDelta !== 0
+      ? findMatchingHeadline(cq.code, cq.name, cryptoHeadlines)
+      : null;
+    const deltaTag = aiDelta >= 0 ? `+${aiDelta}` : `${aiDelta}`;
 
     return {
       symbol: cq.pair,
@@ -972,12 +1043,12 @@ function buildDayTradeSetups(topStocks, cryptoQuotes, cryptoHeadlines, cryptoNot
         : `Confluência compradora: variação 24h de ${chgLabel}, cotação a ${rangePos}% do range e RSI est.(${rsiEst}) sustentam alta com ${targetReason}.`,
       riskReward: `1 : ${(targetPctNum / stopPctNum).toFixed(1).replace('.', ',')}`,
       breakdown: {
-        formulaText: `Base ${dtBase} | Range 24h (${rangePos}%) + RSI est.(${rsiEst}) | Ajuste IA (+${Math.abs(aiDelta)} pts) → ${dtFinal}/100`,
+        formulaText: `Base ${dtBase} | Range 24h (${rangePos}%) + RSI est.(${rsiEst}) | Ajuste IA (${deltaTag} pts) → ${dtFinal}/100`,
         graphicCriteria: isShort
           ? `Leitura 24h de SHORT com variação de ${chgLabel}, posição a ${rangePos}% do range e ${targetReason}.`
           : `Leitura 24h de LONG com variação de ${chgLabel}, posição a ${rangePos}% do range e ${targetReason}.`,
         aiReason: aiNote || 'Fluxo contínuo 24/7 monitorado pelo radar multi-fator.',
-        matchedHeadline: headline
+        matchedHeadline: directCryptoHeadline
       }
     };
   });
@@ -1017,7 +1088,7 @@ async function fetchCryptoQuotes() {
 export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
-  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=120');
 
   if (req.method === 'OPTIONS') {
     return res.status(200).end();
@@ -1079,13 +1150,13 @@ export default async function handler(req, res) {
   if (
     lastRadarSnapshot.payload &&
     lastRadarSnapshot.fingerprint === currentFingerprint &&
-    (now - lastRadarSnapshot.timestamp) < 180000
+    (now - lastRadarSnapshot.timestamp) < SNAPSHOT_TTL_MS
   ) {
     const { b3Setups, cryptoSetups } = buildDayTradeSetups(
       lastRadarSnapshot.payload.assets,
       cryptoQuotes,
       cryptoHeadlines,
-      lastRadarSnapshot.payload._cryptoNotes || {}
+      lastRadarSnapshot.cryptoNotes || {}
     );
 
     return res.status(200).json({
@@ -1130,10 +1201,7 @@ export default async function handler(req, res) {
 
   lastRadarSnapshot.timestamp = now;
   lastRadarSnapshot.fingerprint = currentFingerprint;
-  lastRadarSnapshot.payload = {
-    ...responsePayload,
-    _cryptoNotes: aiResult.cryptoNotes
-  };
+  lastRadarSnapshot.payload = responsePayload;
 
   return res.status(200).json(responsePayload);
 }
