@@ -1,6 +1,6 @@
 const GEMINI_MODELS = [
-  'gemini-2.5-flash-lite',
-  'gemini-3.1-flash-lite-preview'
+  'gemini-2.5-flash',
+  'gemini-2.5-flash-lite'
 ];
 
 const AI_CACHE_TTL_MS = 20 * 60 * 1000;
@@ -692,40 +692,6 @@ function applyAiAdjustmentsToList(candidates, aiItems, prevAdjustmentsMap, prevO
   return stabilized.slice(0, targetCount);
 }
 
-async function callSingleGeminiModel(apiKey, modelName, prompt, timeoutMs = 7500) {
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${encodeURIComponent(apiKey)}`;
-  const res = await fetchWithTimeout(
-    endpoint,
-    {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contents: [{ parts: [{ text: prompt }] }],
-        generationConfig: {
-          temperature: 0.1,
-          maxOutputTokens: 650,
-          responseMimeType: 'application/json'
-        }
-      })
-    },
-    timeoutMs
-  );
-
-  if (!res.ok) {
-    throw new Error(`HTTP ${res.status}`);
-  }
-
-  const payload = await res.json();
-  const rawText = payload?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-  const jsonMatch = rawText.match(/\{[\s\S]*\}/);
-  if (!jsonMatch) {
-    throw new Error('JSON inválido');
-  }
-
-  const parsed = JSON.parse(jsonMatch[0]);
-  return { modelName, parsed };
-}
-
 async function runCombinedGeminiRanking(topStocks15, topFiis12, stockHeadlines, fiiHeadlines, cryptoHeadlines) {
   const apiKey = process.env.GEMINI_API_KEY;
   const now = Date.now();
@@ -815,82 +781,112 @@ async function runCombinedGeminiRanking(topStocks15, topFiis12, stockHeadlines, 
     'CRIPTO_NEWS:', JSON.stringify(cryptoHeadlines.slice(0, 4))
   ].join('\n');
 
-  try {
-    const winner = await Promise.any(
-      GEMINI_MODELS.map(modelName => callSingleGeminiModel(apiKey, modelName, prompt, 7500))
-    );
+  const modelTimeouts = [4500, 3000];
+  let lastErrorTag = 'Timeout';
 
-    const { modelName, parsed } = winner;
-    const normAcoes = (parsed.acoes || []).map(x => ({
-      symbol: x.s,
-      delta: x.d,
-      headlineRef: x.h,
-      verdict: x.v,
-      summary: x.m,
-      reason: x.r
-    }));
-    const normFiis = (parsed.fiis || []).map(x => ({
-      symbol: x.s,
-      delta: x.d,
-      headlineRef: x.h,
-      verdict: x.v,
-      summary: x.m,
-      reason: x.r
-    }));
+  for (let i = 0; i < GEMINI_MODELS.length; i++) {
+    const modelName = GEMINI_MODELS[i];
+    const timeoutMs = modelTimeouts[i] || 3000;
+    try {
+      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const res = await fetchWithTimeout(
+        endpoint,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: prompt }] }],
+            generationConfig: {
+              temperature: 0.1,
+              maxOutputTokens: 650,
+              responseMimeType: 'application/json'
+            }
+          })
+        },
+        timeoutMs
+      );
 
-    lastRadarSnapshot.stockAdjustments.clear();
-    lastRadarSnapshot.fiiAdjustments.clear();
-
-    for (const a of normAcoes) {
-      if (a.symbol) {
-        lastRadarSnapshot.stockAdjustments.set(String(a.symbol).toUpperCase(), a);
+      if (!res.ok) {
+        lastErrorTag = `HTTP ${res.status}`;
+        continue;
       }
-    }
-    for (const f of normFiis) {
-      if (f.symbol) {
-        lastRadarSnapshot.fiiAdjustments.set(String(f.symbol).toUpperCase(), f);
+
+      const payload = await res.json();
+      const rawText = payload?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+      const jsonMatch = rawText.match(/\{[\s\S]*\}/);
+      if (!jsonMatch) {
+        lastErrorTag = 'JSON inválido';
+        continue;
       }
+
+      const parsed = JSON.parse(jsonMatch[0]);
+      const normAcoes = (parsed.acoes || []).map(x => ({
+        symbol: x.s,
+        delta: x.d,
+        headlineRef: x.h,
+        verdict: x.v,
+        summary: x.m,
+        reason: x.r
+      }));
+      const normFiis = (parsed.fiis || []).map(x => ({
+        symbol: x.s,
+        delta: x.d,
+        headlineRef: x.h,
+        verdict: x.v,
+        summary: x.m,
+        reason: x.r
+      }));
+
+      lastRadarSnapshot.stockAdjustments.clear();
+      lastRadarSnapshot.fiiAdjustments.clear();
+
+      for (const a of normAcoes) {
+        if (a.symbol) {
+          lastRadarSnapshot.stockAdjustments.set(String(a.symbol).toUpperCase(), a);
+        }
+      }
+      for (const f of normFiis) {
+        if (f.symbol) {
+          lastRadarSnapshot.fiiAdjustments.set(String(f.symbol).toUpperCase(), f);
+        }
+      }
+
+      const topStocks10 = applyAiAdjustmentsToList(
+        topStocks15,
+        normAcoes,
+        lastRadarSnapshot.stockAdjustments,
+        lastRadarSnapshot.previousStockOrder,
+        stockHeadlines,
+        10
+      );
+      const topFiis10 = applyAiAdjustmentsToList(
+        topFiis12,
+        normFiis,
+        lastRadarSnapshot.fiiAdjustments,
+        lastRadarSnapshot.previousFiiOrder,
+        fiiHeadlines,
+        10
+      );
+
+      const cryptoNotes = parsed.dt && typeof parsed.dt === 'object' ? parsed.dt : {};
+      lastRadarSnapshot.previousStockOrder = topStocks10.map(x => x.symbol);
+      lastRadarSnapshot.previousFiiOrder = topFiis10.map(x => x.symbol);
+      lastRadarSnapshot.cryptoNotes = cryptoNotes;
+      lastRadarSnapshot.aiTimestamp = now;
+
+      return {
+        topStocks10,
+        topFiis10,
+        cryptoNotes,
+        engineUsed: `IA (${modelName})`
+      };
+    } catch (err) {
+      lastErrorTag = err?.name === 'AbortError' ? 'Timeout' : 'Erro de rede';
+      continue;
     }
-
-    const topStocks10 = applyAiAdjustmentsToList(
-      topStocks15,
-      normAcoes,
-      lastRadarSnapshot.stockAdjustments,
-      lastRadarSnapshot.previousStockOrder,
-      stockHeadlines,
-      10
-    );
-    const topFiis10 = applyAiAdjustmentsToList(
-      topFiis12,
-      normFiis,
-      lastRadarSnapshot.fiiAdjustments,
-      lastRadarSnapshot.previousFiiOrder,
-      fiiHeadlines,
-      10
-    );
-
-    const cryptoNotes = parsed.dt && typeof parsed.dt === 'object' ? parsed.dt : {};
-    lastRadarSnapshot.previousStockOrder = topStocks10.map(x => x.symbol);
-    lastRadarSnapshot.previousFiiOrder = topFiis10.map(x => x.symbol);
-    lastRadarSnapshot.cryptoNotes = cryptoNotes;
-    lastRadarSnapshot.aiTimestamp = now;
-
-    return {
-      topStocks10,
-      topFiis10,
-      cryptoNotes,
-      engineUsed: `IA (${modelName})`
-    };
-  } catch (aggErr) {
-    const firstErr = Array.isArray(aggErr?.errors) && aggErr.errors[0] ? aggErr.errors[0] : aggErr;
-    const msg = String(firstErr?.message || '');
-    const reasonTag = firstErr?.name === 'AbortError'
-      ? 'Timeout'
-      : msg.startsWith('HTTP ')
-        ? msg
-        : 'Erro de rede';
-    return buildFallback(reasonTag);
   }
+
+  return buildFallback(lastErrorTag);
 }
 
 function formatSignedPct(val) {
