@@ -165,7 +165,7 @@ function isRelevantFinanceHeadline(title, category = 'stocks') {
   return allowRegex.test(title);
 }
 
-async function fetchWithTimeout(url, options = {}, timeoutMs = 1200) {
+async function fetchWithTimeout(url, options = {}, timeoutMs = 1500) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
@@ -235,7 +235,7 @@ async function fetchGoogleRssHeadlines(queriesList, category, fallbackList, maxA
     queriesList.map(async q => {
       try {
         const rssUrl = `https://news.google.com/rss/search?q=${encodeURIComponent(q)}&hl=pt-BR&gl=BR&ceid=BR:pt-419`;
-        const res = await fetchWithTimeout(rssUrl, {}, 1200);
+        const res = await fetchWithTimeout(rssUrl, {}, 1400);
         if (!res.ok) return [];
         const xml = await res.text();
         return parseRssItemsWithRecency(xml, category, maxAgeHours, maxItems);
@@ -520,7 +520,7 @@ function evaluateFiiCandidate(item, headlines) {
   };
 }
 
-async function fetchStocksAndFiisFromBrapi(token, stockHeadlines, fiiHeadlines) {
+async function fetchBrapiQuotesRaw(token) {
   const liveStockMap = new Map();
   const liveFiiMap = new Map();
 
@@ -529,7 +529,7 @@ async function fetchStocksAndFiisFromBrapi(token, stockHeadlines, fiiHeadlines) 
       ? `https://brapi.dev/api/quote/list?sortBy=volume&sortOrder=desc&limit=120&token=${encodeURIComponent(token)}`
       : `https://brapi.dev/api/quote/list?sortBy=volume&sortOrder=desc&limit=120`;
 
-    const res = await fetchWithTimeout(listUrl, {}, 1200);
+    const res = await fetchWithTimeout(listUrl, {}, 1500);
     if (res.ok) {
       const data = await res.json();
       const rows = Array.isArray(data.stocks) ? data.stocks : [];
@@ -545,12 +545,13 @@ async function fetchStocksAndFiisFromBrapi(token, stockHeadlines, fiiHeadlines) 
     }
   } catch (_) {}
 
-  let evaluatedStocks;
-  if (liveStockMap.size >= 10) {
-    evaluatedStocks = [...liveStockMap.values()].map(r => evaluateStockCandidate(r, stockHeadlines));
-  } else {
-    evaluatedStocks = STOCK_FALLBACK_LIST.map(r => evaluateStockCandidate(r, stockHeadlines));
-  }
+  return { liveStockMap, liveFiiMap };
+}
+
+function buildEvaluatedCandidates(liveStockMap, liveFiiMap, stockHeadlines, fiiHeadlines) {
+  const evaluatedStocks = liveStockMap.size >= 10
+    ? [...liveStockMap.values()].map(r => evaluateStockCandidate(r, stockHeadlines))
+    : STOCK_FALLBACK_LIST.map(r => evaluateStockCandidate(r, stockHeadlines));
 
   const evaluatedFiis = FII_CANDIDATES.map(fii => {
     const live = liveFiiMap.get(fii.symbol) || {};
@@ -671,6 +672,40 @@ function applyAiAdjustmentsToList(candidates, aiItems, prevAdjustmentsMap, prevO
   return stabilized.slice(0, targetCount);
 }
 
+async function callSingleGeminiModel(apiKey, modelName, prompt, timeoutMs = 7500) {
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${encodeURIComponent(apiKey)}`;
+  const res = await fetchWithTimeout(
+    endpoint,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: prompt }] }],
+        generationConfig: {
+          temperature: 0,
+          maxOutputTokens: 400,
+          responseMimeType: 'application/json'
+        }
+      })
+    },
+    timeoutMs
+  );
+
+  if (!res.ok) {
+    throw new Error(`HTTP ${res.status}`);
+  }
+
+  const payload = await res.json();
+  const rawText = payload?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+  const jsonMatch = rawText.match(/\{[\s\S]*\}/);
+  if (!jsonMatch) {
+    throw new Error('JSON inválido');
+  }
+
+  const parsed = JSON.parse(jsonMatch[0]);
+  return { modelName, parsed };
+}
+
 async function runCombinedGeminiRanking(topStocks15, topFiis12, stockHeadlines, fiiHeadlines, cryptoHeadlines) {
   const apiKey = process.env.GEMINI_API_KEY;
   const now = Date.now();
@@ -754,112 +789,82 @@ async function runCombinedGeminiRanking(topStocks15, topFiis12, stockHeadlines, 
     'CRIPTO_NEWS:', JSON.stringify(cryptoHeadlines.slice(0, 3))
   ].join('\n');
 
-  const modelTimeouts = [4200, 2500];
-  let lastErrorTag = 'Timeout';
+  try {
+    const winner = await Promise.any(
+      GEMINI_MODELS.map(modelName => callSingleGeminiModel(apiKey, modelName, prompt, 7500))
+    );
 
-  for (let i = 0; i < GEMINI_MODELS.length; i++) {
-    const modelName = GEMINI_MODELS[i];
-    const timeoutMs = modelTimeouts[i] || 2500;
-    try {
-      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${encodeURIComponent(apiKey)}`;
-      const res = await fetchWithTimeout(
-        endpoint,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            contents: [{ parts: [{ text: prompt }] }],
-            generationConfig: {
-              temperature: 0,
-              maxOutputTokens: 450,
-              responseMimeType: 'application/json'
-            }
-          })
-        },
-        timeoutMs
-      );
+    const { modelName, parsed } = winner;
+    const normAcoes = (parsed.acoes || []).map(x => ({
+      symbol: x.s,
+      delta: x.d,
+      headlineRef: x.h,
+      verdict: x.v,
+      summary: x.m,
+      reason: x.r
+    }));
+    const normFiis = (parsed.fiis || []).map(x => ({
+      symbol: x.s,
+      delta: x.d,
+      headlineRef: x.h,
+      verdict: x.v,
+      summary: x.m,
+      reason: x.r
+    }));
 
-      if (!res.ok) {
-        lastErrorTag = `HTTP ${res.status}`;
-        continue;
+    lastRadarSnapshot.stockAdjustments.clear();
+    lastRadarSnapshot.fiiAdjustments.clear();
+
+    for (const a of normAcoes) {
+      if (a.symbol) {
+        lastRadarSnapshot.stockAdjustments.set(String(a.symbol).toUpperCase(), a);
       }
-
-      const payload = await res.json();
-      const rawText = payload?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-      const jsonMatch = rawText.match(/\{[\s\S]*\}/);
-      if (!jsonMatch) {
-        lastErrorTag = 'JSON inválido';
-        continue;
-      }
-
-      const parsed = JSON.parse(jsonMatch[0]);
-      const normAcoes = (parsed.acoes || []).map(x => ({
-        symbol: x.s,
-        delta: x.d,
-        headlineRef: x.h,
-        verdict: x.v,
-        summary: x.m,
-        reason: x.r
-      }));
-      const normFiis = (parsed.fiis || []).map(x => ({
-        symbol: x.s,
-        delta: x.d,
-        headlineRef: x.h,
-        verdict: x.v,
-        summary: x.m,
-        reason: x.r
-      }));
-
-      lastRadarSnapshot.stockAdjustments.clear();
-      lastRadarSnapshot.fiiAdjustments.clear();
-
-      for (const a of normAcoes) {
-        if (a.symbol) {
-          lastRadarSnapshot.stockAdjustments.set(String(a.symbol).toUpperCase(), a);
-        }
-      }
-      for (const f of normFiis) {
-        if (f.symbol) {
-          lastRadarSnapshot.fiiAdjustments.set(String(f.symbol).toUpperCase(), f);
-        }
-      }
-
-      const topStocks10 = applyAiAdjustmentsToList(
-        topStocks15,
-        normAcoes,
-        lastRadarSnapshot.stockAdjustments,
-        lastRadarSnapshot.previousStockOrder,
-        stockHeadlines,
-        10
-      );
-      const topFiis10 = applyAiAdjustmentsToList(
-        topFiis12,
-        normFiis,
-        lastRadarSnapshot.fiiAdjustments,
-        lastRadarSnapshot.previousFiiOrder,
-        fiiHeadlines,
-        10
-      );
-
-      const cryptoNotes = parsed.dt && typeof parsed.dt === 'object' ? parsed.dt : {};
-      lastRadarSnapshot.previousStockOrder = topStocks10.map(x => x.symbol);
-      lastRadarSnapshot.previousFiiOrder = topFiis10.map(x => x.symbol);
-      lastRadarSnapshot.cryptoNotes = cryptoNotes;
-      lastRadarSnapshot.aiTimestamp = now;
-
-      return {
-        topStocks10,
-        topFiis10,
-        cryptoNotes,
-        engineUsed: `IA (${modelName})`
-      };
-    } catch (err) {
-      lastErrorTag = err?.name === 'AbortError' ? 'Timeout' : 'Erro de rede';
-      continue;
     }
-  }
+    for (const f of normFiis) {
+      if (f.symbol) {
+        lastRadarSnapshot.fiiAdjustments.set(String(f.symbol).toUpperCase(), f);
+      }
+    }
 
-  return buildFallback(lastErrorTag);
+    const topStocks10 = applyAiAdjustmentsToList(
+      topStocks15,
+      normAcoes,
+      lastRadarSnapshot.stockAdjustments,
+      lastRadarSnapshot.previousStockOrder,
+      stockHeadlines,
+      10
+    );
+    const topFiis10 = applyAiAdjustmentsToList(
+      topFiis12,
+      normFiis,
+      lastRadarSnapshot.fiiAdjustments,
+      lastRadarSnapshot.previousFiiOrder,
+      fiiHeadlines,
+      10
+    );
+
+    const cryptoNotes = parsed.dt && typeof parsed.dt === 'object' ? parsed.dt : {};
+    lastRadarSnapshot.previousStockOrder = topStocks10.map(x => x.symbol);
+    lastRadarSnapshot.previousFiiOrder = topFiis10.map(x => x.symbol);
+    lastRadarSnapshot.cryptoNotes = cryptoNotes;
+    lastRadarSnapshot.aiTimestamp = now;
+
+    return {
+      topStocks10,
+      topFiis10,
+      cryptoNotes,
+      engineUsed: `IA (${modelName})`
+    };
+  } catch (aggErr) {
+    const firstErr = Array.isArray(aggErr?.errors) && aggErr.errors[0] ? aggErr.errors[0] : aggErr;
+    const msg = String(firstErr?.message || '');
+    const reasonTag = firstErr?.name === 'AbortError'
+      ? 'Timeout'
+      : msg.startsWith('HTTP ')
+        ? msg
+        : 'Erro de rede';
+    return buildFallback(reasonTag);
+  }
 }
 
 function formatSignedPct(val) {
@@ -1045,7 +1050,7 @@ async function fetchCryptoQuotes() {
   try {
     const ids = CRYPTO_UNIVERSE.map(c => c.id).join(',');
     const url = `https://api.coingecko.com/api/v3/simple/price?ids=${encodeURIComponent(ids)}&vs_currencies=usd&include_24hr_change=true`;
-    const res = await fetchWithTimeout(url, {}, 1200);
+    const res = await fetchWithTimeout(url, {}, 1400);
     if (res.ok) {
       const data = await res.json();
       return CRYPTO_UNIVERSE.map(c => {
@@ -1081,7 +1086,7 @@ export default async function handler(req, res) {
 
   const brapiToken = process.env.BRAPI_TOKEN || '';
 
-  const [headlines, fiiHeadlines, cryptoHeadlines, cryptoQuotes] = await Promise.all([
+  const [headlines, fiiHeadlines, cryptoHeadlines, cryptoQuotes, brapiRaw] = await Promise.all([
     fetchGoogleRssHeadlines(
       [
         '"Ibovespa" OR "B3" OR "ações" bolsa mercado financeiro when:3d',
@@ -1113,11 +1118,13 @@ export default async function handler(req, res) {
       48,
       15
     ),
-    fetchCryptoQuotes()
+    fetchCryptoQuotes(),
+    fetchBrapiQuotesRaw(brapiToken)
   ]);
 
-  const { evaluatedStocks, evaluatedFiis } = await fetchStocksAndFiisFromBrapi(
-    brapiToken,
+  const { evaluatedStocks, evaluatedFiis } = buildEvaluatedCandidates(
+    brapiRaw.liveStockMap,
+    brapiRaw.liveFiiMap,
     headlines,
     fiiHeadlines
   );
