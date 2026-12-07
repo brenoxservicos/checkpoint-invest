@@ -1,6 +1,6 @@
 const GEMINI_MODELS = [
-  'gemini-2.5-flash',
-  'gemini-2.5-flash-lite'
+  'gemini-3.5-flash-lite',
+  'gemini-3.8-flash'
 ];
 
 const AI_CACHE_TTL_MS = 20 * 60 * 1000;
