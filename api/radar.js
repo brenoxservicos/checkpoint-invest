@@ -165,7 +165,7 @@ function isRelevantFinanceHeadline(title, category = 'stocks') {
   return allowRegex.test(title);
 }
 
-async function fetchWithTimeout(url, options = {}, timeoutMs = 2600) {
+async function fetchWithTimeout(url, options = {}, timeoutMs = 1800) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
@@ -235,7 +235,7 @@ async function fetchGoogleRssHeadlines(queriesList, category, fallbackList, maxA
     queriesList.map(async q => {
       try {
         const rssUrl = `https://news.google.com/rss/search?q=${encodeURIComponent(q)}&hl=pt-BR&gl=BR&ceid=BR:pt-419`;
-        const res = await fetchWithTimeout(rssUrl, {}, 2100);
+        const res = await fetchWithTimeout(rssUrl, {}, 1600);
         if (!res.ok) return [];
         const xml = await res.text();
         return parseRssItemsWithRecency(xml, category, maxAgeHours, maxItems);
@@ -529,7 +529,7 @@ async function fetchStocksAndFiisFromBrapi(token, stockHeadlines, fiiHeadlines) 
       ? `https://brapi.dev/api/quote/list?sortBy=volume&sortOrder=desc&limit=120&token=${encodeURIComponent(token)}`
       : `https://brapi.dev/api/quote/list?sortBy=volume&sortOrder=desc&limit=120`;
 
-    const res = await fetchWithTimeout(listUrl, {}, 2400);
+    const res = await fetchWithTimeout(listUrl, {}, 1800);
     if (res.ok) {
       const data = await res.json();
       const rows = Array.isArray(data.stocks) ? data.stocks : [];
@@ -726,55 +726,43 @@ async function runCombinedGeminiRanking(topStocks15, topFiis12, stockHeadlines, 
 
   if (!apiKey) return buildFallback('Sem GEMINI_API_KEY');
 
-  const compactStocks = topStocks15.slice(0, 10).map(s => {
-    const prev = lastRadarSnapshot.stockAdjustments.get(s.symbol);
-    return {
-      s: s.symbol,
-      n: s.name,
-      p: s.price,
-      c: Number(s.changePct.toFixed(2)),
-      rsi: s.rsi14,
-      b: s.baseScore,
-      prevDelta: prev ? prev.delta : null
-    };
-  });
+  const compactStocks = topStocks15.slice(0, 10).map(s => ({
+    s: s.symbol,
+    c: Number(s.changePct.toFixed(2)),
+    rsi: s.rsi14,
+    b: s.baseScore
+  }));
 
-  const compactFiis = topFiis12.slice(0, 10).map(f => {
-    const prev = lastRadarSnapshot.fiiAdjustments.get(f.symbol);
-    return {
-      s: f.symbol,
-      seg: f.segment,
-      pvp: f.pvp,
-      dy: f.dy12m,
-      b: f.baseScore,
-      prevDelta: prev ? prev.delta : null
-    };
-  });
+  const compactFiis = topFiis12.slice(0, 10).map(f => ({
+    s: f.symbol,
+    seg: f.segment,
+    pvp: f.pvp,
+    dy: f.dy12m,
+    b: f.baseScore
+  }));
 
-  const indexedStockHeadlines = stockHeadlines.slice(0, 15).map((h, i) => `[${i}] ${h}`);
-  const indexedFiiHeadlines = fiiHeadlines.slice(0, 15).map((h, i) => `[${i}] ${h}`);
+  const indexedStockHeadlines = stockHeadlines.slice(0, 8).map((h, i) => `[${i}] ${h}`);
+  const indexedFiiHeadlines = fiiHeadlines.slice(0, 6).map((h, i) => `[${i}] ${h}`);
 
   const prompt = [
-    'Você é analista do CheckPoint Invest. Avalie as 10 AÇÕES B3 e os 10 FIIs cruzando indicadores e as manchetes numeradas.',
-    'REGRAS DE IMPACTO POR ATIVO E SETOR:',
-    '1. Aplique "d" de -3 a +3 quando houver manchete diretamente sobre o ativo OU sobre o seu setor (ex: minério/aço impacta VALE3 e GGBR4; petróleo impacta PETR4, PETR3 e PRIO3; bancos/Selic/crédito impactam ITUB4, BBDC4 e BBAS3; energia impacta ELET3, CMIG4 e CPLE6; saúde impacta RDOR3 e SAUD3; IFIX/juros/dividendos impactam FIIs do segmento correspondente).',
-    '2. Se não houver manchete do ativo nem relação setorial direta, defina obrigatoriamente "d": 0 e "h": -1 (nunca vincule manchete de outro assunto quando d=0).',
-    '3. Quando aplicar "d" != 0, informe o índice da manchete em "h" (ex: 0, 1, 2) e explique objetivamente em "r" a ligação com o ativo ou setor.',
-    '4. Se "prevDelta" existir e não houver manchete nova mudando o cenário, mantenha o mesmo "d".',
-    'Responda APENAS JSON válido: {"acoes":[{"s":"","d":0,"h":-1,"v":"","m":"","r":""}],"fiis":[{"s":"","d":0,"h":-1,"v":"","m":"","r":""}],"dt":{"BTC":"","ETH":"","SOL":""}}',
-    'MANCHETES_B3:', JSON.stringify(indexedStockHeadlines),
+    'Analista CheckPoint Invest. Cruze os 10 ativos B3 e 10 FIIs com as manchetes numeradas.',
+    'Regras: 1) Use "d" de -3 a +3 somente se houver manchete direta do ativo ou do setor (petróleo=PETR4/PETR3/PRIO3; minério/aço=VALE3/GGBR4; bancos/Selic=ITUB4/BBDC4/BBAS3; energia=ELET3/CMIG4/CPLE6; saúde=RDOR3; IFIX/juros=FIIs).',
+    '2) Sem relação direta/setorial, use "d":0 e "h":-1.',
+    '3) Se "d"!=0, preencha "h" (índice) e "r" (motivo curto em 1 frase).',
+    'JSON: {"acoes":[{"s":"","d":0,"h":-1,"r":""}],"fiis":[{"s":"","d":0,"h":-1,"r":""}],"dt":{"BTC":"","ETH":"","SOL":""}}',
+    'B3_NEWS:', JSON.stringify(indexedStockHeadlines),
     'ACOES:', JSON.stringify(compactStocks),
-    'MANCHETES_FIIS:', JSON.stringify(indexedFiiHeadlines),
+    'FII_NEWS:', JSON.stringify(indexedFiiHeadlines),
     'FIIS:', JSON.stringify(compactFiis),
-    'MANCHETES_CRIPTO:', JSON.stringify(cryptoHeadlines.slice(0, 6))
+    'CRIPTO_NEWS:', JSON.stringify(cryptoHeadlines.slice(0, 4))
   ].join('\n');
 
-  const modelTimeouts = [4500, 3500];
+  const modelTimeouts = [6500, 3000];
   let lastErrorTag = 'Timeout';
 
   for (let i = 0; i < GEMINI_MODELS.length; i++) {
     const modelName = GEMINI_MODELS[i];
-    const timeoutMs = modelTimeouts[i] || 3500;
+    const timeoutMs = modelTimeouts[i] || 3000;
     try {
       const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${encodeURIComponent(apiKey)}`;
       const res = await fetchWithTimeout(
@@ -785,7 +773,9 @@ async function runCombinedGeminiRanking(topStocks15, topFiis12, stockHeadlines, 
           body: JSON.stringify({
             contents: [{ parts: [{ text: prompt }] }],
             generationConfig: {
-              temperature: 0
+              temperature: 0,
+              maxOutputTokens: 700,
+              responseMimeType: 'application/json'
             }
           })
         },
@@ -1060,7 +1050,7 @@ async function fetchCryptoQuotes() {
   try {
     const ids = CRYPTO_UNIVERSE.map(c => c.id).join(',');
     const url = `https://api.coingecko.com/api/v3/simple/price?ids=${encodeURIComponent(ids)}&vs_currencies=usd&include_24hr_change=true`;
-    const res = await fetchWithTimeout(url, {}, 2200);
+    const res = await fetchWithTimeout(url, {}, 1800);
     if (res.ok) {
       const data = await res.json();
       return CRYPTO_UNIVERSE.map(c => {
