@@ -1,6 +1,5 @@
 const GEMINI_MODELS = [
-  'gemini-3.5-flash-lite',
-  'gemini-3.8-flash'
+  'gemini-3.5-flash-lite'
 ];
 
 const AI_CACHE_TTL_MS = 20 * 60 * 1000;
@@ -747,7 +746,7 @@ async function runCombinedGeminiRanking(topStocks15, topFiis12, stockHeadlines, 
 
   if (!apiKey) return buildFallback('Sem GEMINI_API_KEY');
 
-  const compactStocks = topStocks15.slice(0, 10).map(s => ({
+  const compactStocks = topStocks15.slice(0, 8).map(s => ({
     s: s.symbol,
     setor: s.sector,
     c: Number(s.changePct.toFixed(1)),
@@ -755,7 +754,7 @@ async function runCombinedGeminiRanking(topStocks15, topFiis12, stockHeadlines, 
     b: s.baseScore
   }));
 
-  const compactFiis = topFiis12.slice(0, 10).map(f => ({
+  const compactFiis = topFiis12.slice(0, 8).map(f => ({
     s: f.symbol,
     seg: f.segment,
     pvp: f.pvp,
@@ -763,30 +762,26 @@ async function runCombinedGeminiRanking(topStocks15, topFiis12, stockHeadlines, 
     b: f.baseScore
   }));
 
-  const indexedStockHeadlines = stockHeadlines.slice(0, 10).map((h, i) => `[${i}] ${h}`);
-  const indexedFiiHeadlines = fiiHeadlines.slice(0, 8).map((h, i) => `[${i}] ${h}`);
+  const indexedStockHeadlines = stockHeadlines.slice(0, 8).map((h, i) => `[${i}] ${h}`);
+  const indexedFiiHeadlines = fiiHeadlines.slice(0, 6).map((h, i) => `[${i}] ${h}`);
 
   const prompt = [
-    'Analista CheckPoint Invest. Cruze ACOES e FIIS com as manchetes numeradas usando o ticker E o setor/segmento de cada ativo.',
-    'Regras de calibragem:',
-    '- Avalie todos os 10 ativos de ACOES e 10 de FIIS. Sempre que houver impacto direto no ativo OU impacto setorial/macro plausível (juros/Selic/fiscal afetam Financeiro, Varejo, Construção, Educação e FIIs de Papel/Tijolo; Ibovespa/fluxo afeta blue chips; dividendos/proventos afetam FIIs), atribua "d" diferente de 0.',
-    '- Use -1 ou +1 para impacto setorial/macro indireto, e -2/-3 ou +2/+3 para catalisador direto no ativo ou setor.',
-    '- Omita apenas os ativos que realmente não tenham qualquer vínculo com nenhuma manchete.',
-    '- "h" deve ser o índice inteiro da manchete mais relevante (ex: 0, 1, 2...). "r" deve explicar objetivamente o impacto em 1 frase curta.',
+    'Analista CheckPoint Invest. Cruze ACOES e FIIS com as manchetes numeradas usando ticker e setor/segmento.',
+    'Regras: avalie os ativos com vínculo direto ou setorial/macro plausível (juros/Selic/fiscal/Ibovespa/dividendos). Use d entre -3 e +3 (-1/+1 setorial indireto; -2/-3 ou +2/+3 direto). h = índice da manchete (0..n). r = 1 frase curta.',
     'JSON: {"acoes":[{"s":"","d":0,"h":0,"r":""}],"fiis":[{"s":"","d":0,"h":0,"r":""}],"dt":{"BTC":"","ETH":"","SOL":""}}',
     'B3_NEWS:', JSON.stringify(indexedStockHeadlines),
     'ACOES:', JSON.stringify(compactStocks),
     'FII_NEWS:', JSON.stringify(indexedFiiHeadlines),
     'FIIS:', JSON.stringify(compactFiis),
-    'CRIPTO_NEWS:', JSON.stringify(cryptoHeadlines.slice(0, 4))
+    'CRIPTO_NEWS:', JSON.stringify(cryptoHeadlines.slice(0, 3))
   ].join('\n');
 
-  const modelTimeouts = [4500, 3000];
+  const modelTimeouts = [7500];
   let lastErrorTag = 'Timeout';
 
   for (let i = 0; i < GEMINI_MODELS.length; i++) {
     const modelName = GEMINI_MODELS[i];
-    const timeoutMs = modelTimeouts[i] || 3000;
+    const timeoutMs = modelTimeouts[i] || 7500;
     try {
       const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${encodeURIComponent(apiKey)}`;
       const res = await fetchWithTimeout(
@@ -798,7 +793,7 @@ async function runCombinedGeminiRanking(topStocks15, topFiis12, stockHeadlines, 
             contents: [{ parts: [{ text: prompt }] }],
             generationConfig: {
               temperature: 0.1,
-              maxOutputTokens: 650,
+              maxOutputTokens: 500,
               responseMimeType: 'application/json'
             }
           })
