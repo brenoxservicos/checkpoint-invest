@@ -182,7 +182,7 @@ function isRelevantFinanceHeadline(title, category = 'stocks') {
   return allowRegex.test(title);
 }
 
-async function fetchWithTimeout(url, options = {}, timeoutMs = 1100) {
+async function fetchWithTimeout(url, options = {}, timeoutMs = 1000) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
@@ -252,7 +252,7 @@ async function fetchGoogleRssHeadlines(queriesList, category, fallbackList, maxA
     queriesList.map(async q => {
       try {
         const rssUrl = `https://news.google.com/rss/search?q=${encodeURIComponent(q)}&hl=pt-BR&gl=BR&ceid=BR:pt-419`;
-        const res = await fetchWithTimeout(rssUrl, {}, 1100);
+        const res = await fetchWithTimeout(rssUrl, {}, 1000);
         if (!res.ok) return [];
         const xml = await res.text();
         return parseRssItemsWithRecency(xml, category, maxAgeHours, maxItems);
@@ -548,7 +548,7 @@ async function fetchBrapiQuotesRaw(token) {
       ? `https://brapi.dev/api/quote/list?sortBy=volume&sortOrder=desc&limit=120&token=${encodeURIComponent(token)}`
       : `https://brapi.dev/api/quote/list?sortBy=volume&sortOrder=desc&limit=120`;
 
-    const res = await fetchWithTimeout(listUrl, {}, 1100);
+    const res = await fetchWithTimeout(listUrl, {}, 1000);
     if (res.ok) {
       const data = await res.json();
       const rows = Array.isArray(data.stocks) ? data.stocks : [];
@@ -766,7 +766,7 @@ async function runCombinedGeminiRanking(topStocks15, topFiis12, stockHeadlines, 
   const prompt = [
     'Cruze ACOES e FIIS com as manchetes numeradas (ticker + setor/segmento).',
     'Atribua d entre -3 e +3 quando houver impacto direto ou setorial/macro (juros/fiscal/Ibovespa/dividendos). h=índice da manchete. r=motivo curto.',
-    'JSON: {"acoes":[{"s":"","d":0,"h":0,"r":""}],"fiis":[{"s":"","d":0,"h":0,"r":""}],"dt":{"BTC":"","ETH":"","SOL":""}}',
+    'Responda apenas JSON puro no formato: {"acoes":[{"s":"","d":0,"h":0,"r":""}],"fiis":[{"s":"","d":0,"h":0,"r":""}],"dt":{"BTC":"","ETH":"","SOL":""}}',
     'B3_NEWS:', JSON.stringify(indexedStockHeadlines),
     'ACOES:', JSON.stringify(compactStocks),
     'FII_NEWS:', JSON.stringify(indexedFiiHeadlines),
@@ -774,12 +774,12 @@ async function runCombinedGeminiRanking(topStocks15, topFiis12, stockHeadlines, 
     'CRIPTO_NEWS:', JSON.stringify(cryptoHeadlines.slice(0, 2))
   ].join('\n');
 
-  const modelTimeouts = [10500];
+  const modelTimeouts = [8500];
   let lastErrorTag = 'Timeout';
 
   for (let i = 0; i < GEMINI_MODELS.length; i++) {
     const modelName = GEMINI_MODELS[i];
-    const timeoutMs = modelTimeouts[i] || 10500;
+    const timeoutMs = modelTimeouts[i] || 8500;
     try {
       const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${encodeURIComponent(apiKey)}`;
       const res = await fetchWithTimeout(
@@ -791,8 +791,7 @@ async function runCombinedGeminiRanking(topStocks15, topFiis12, stockHeadlines, 
             contents: [{ parts: [{ text: prompt }] }],
             generationConfig: {
               temperature: 0.1,
-              maxOutputTokens: 380,
-              responseMimeType: 'application/json'
+              maxOutputTokens: 380
             }
           })
         },
@@ -800,7 +799,8 @@ async function runCombinedGeminiRanking(topStocks15, topFiis12, stockHeadlines, 
       );
 
       if (!res.ok) {
-        lastErrorTag = `HTTP ${res.status}`;
+        const errBody = await res.text().catch(() => '');
+        lastErrorTag = `HTTP ${res.status}${errBody ? `: ${errBody.slice(0, 45)}` : ''}`;
         continue;
       }
 
@@ -874,7 +874,12 @@ async function runCombinedGeminiRanking(topStocks15, topFiis12, stockHeadlines, 
         engineUsed: `IA (${modelName})`
       };
     } catch (err) {
-      lastErrorTag = err?.name === 'AbortError' ? 'Timeout' : 'Erro de rede';
+      if (err?.name === 'AbortError') {
+        lastErrorTag = 'Timeout';
+      } else {
+        const msg = String(err?.message || err || 'falha').replace(/\s+/g, ' ').trim();
+        lastErrorTag = msg.slice(0, 50) || 'Erro de rede';
+      }
       continue;
     }
   }
@@ -1065,7 +1070,7 @@ async function fetchCryptoQuotes() {
   try {
     const ids = CRYPTO_UNIVERSE.map(c => c.id).join(',');
     const url = `https://api.coingecko.com/api/v3/simple/price?ids=${encodeURIComponent(ids)}&vs_currencies=usd&include_24hr_change=true`;
-    const res = await fetchWithTimeout(url, {}, 1100);
+    const res = await fetchWithTimeout(url, {}, 1000);
     if (res.ok) {
       const data = await res.json();
       return CRYPTO_UNIVERSE.map(c => {
