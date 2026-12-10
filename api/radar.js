@@ -691,6 +691,32 @@ function applyAiAdjustmentsToList(candidates, aiItems, prevAdjustmentsMap, prevO
   return stabilized.slice(0, targetCount);
 }
 
+function safeParseGeminiJson(rawText = '') {
+  const withoutFences = String(rawText)
+    .replace(/```json\s*/gi, '')
+    .replace(/```\s*/g, '')
+    .trim();
+
+  const jsonMatch = withoutFences.match(/\{[\s\S]*\}/);
+  if (!jsonMatch) return null;
+
+  let cleaned = jsonMatch[0]
+    .replace(/[\u201C\u201D]/g, "'")
+    .replace(/,\s*([}\]])/g, '$1')
+    .replace(/[\r\n\t]+/g, ' ');
+
+  try {
+    return JSON.parse(cleaned);
+  } catch (_) {
+    // Reparo leve caso algum par de propriedades tenha ficado sem vírgula
+    const repaired = cleaned
+      .replace(/("\s*)(")/g, '$1, $2')
+      .replace(/(\d\s*)(")/g, '$1, $2')
+      .replace(/(}\s*)(\{)/g, '$1, $2');
+    return JSON.parse(repaired);
+  }
+}
+
 async function runCombinedGeminiRanking(topStocks15, topFiis12, stockHeadlines, fiiHeadlines, cryptoHeadlines) {
   const apiKey = process.env.GEMINI_API_KEY;
   const now = Date.now();
@@ -765,8 +791,8 @@ async function runCombinedGeminiRanking(topStocks15, topFiis12, stockHeadlines, 
 
   const prompt = [
     'Cruze ACOES e FIIS com as manchetes numeradas (ticker + setor/segmento).',
-    'Atribua d entre -3 e +3 quando houver impacto direto ou setorial/macro (juros/fiscal/Ibovespa/dividendos). h=índice da manchete. r=motivo curto.',
-    'Responda apenas JSON puro no formato: {"acoes":[{"s":"","d":0,"h":0,"r":""}],"fiis":[{"s":"","d":0,"h":0,"r":""}],"dt":{"BTC":"","ETH":"","SOL":""}}',
+    'Atribua d entre -3 e +3 quando houver impacto direto ou setorial/macro (juros/fiscal/Ibovespa/dividendos). h=indice da manchete. r=motivo curto sem aspas duplas.',
+    'Responda SOMENTE JSON valido em uma linha sem markdown e sem aspas duplas dentro dos textos: {"acoes":[{"s":"","d":0,"h":0,"r":""}],"fiis":[{"s":"","d":0,"h":0,"r":""}],"dt":{"BTC":"","ETH":"","SOL":""}}',
     'B3_NEWS:', JSON.stringify(indexedStockHeadlines),
     'ACOES:', JSON.stringify(compactStocks),
     'FII_NEWS:', JSON.stringify(indexedFiiHeadlines),
@@ -791,7 +817,7 @@ async function runCombinedGeminiRanking(topStocks15, topFiis12, stockHeadlines, 
             contents: [{ parts: [{ text: prompt }] }],
             generationConfig: {
               temperature: 0.1,
-              maxOutputTokens: 380
+              maxOutputTokens: 650
             }
           })
         },
@@ -806,13 +832,12 @@ async function runCombinedGeminiRanking(topStocks15, topFiis12, stockHeadlines, 
 
       const payload = await res.json();
       const rawText = payload?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-      const jsonMatch = rawText.match(/\{[\s\S]*\}/);
-      if (!jsonMatch) {
+      const parsed = safeParseGeminiJson(rawText);
+      if (!parsed || typeof parsed !== 'object') {
         lastErrorTag = 'JSON inválido';
         continue;
       }
 
-      const parsed = JSON.parse(jsonMatch[0]);
       const normAcoes = (parsed.acoes || []).map(x => ({
         symbol: x.s,
         delta: x.d,
