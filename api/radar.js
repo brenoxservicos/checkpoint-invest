@@ -590,10 +590,14 @@ function buildEvaluatedCandidates(liveStockMap, liveFiiMap, stockHeadlines, fiiH
   return { evaluatedStocks, evaluatedFiis };
 }
 
-function buildMarketFingerprint(topStocks, topFiis, stockHeadlines, fiiHeadlines) {
+function buildMarketFingerprint(topStocks, topFiis, stockHeadlines, fiiHeadlines, cryptoHeadlines = []) {
   const sPart = topStocks.map(s => `${s.symbol}:${s.price}:${s.baseScore}`).join('|');
   const fPart = topFiis.map(f => `${f.symbol}:${f.price}:${f.baseScore}`).join('|');
-  const hPart = [...stockHeadlines.slice(0, 4), ...fiiHeadlines.slice(0, 3)].join('||');
+  const hPart = [
+    ...stockHeadlines.slice(0, 4),
+    ...fiiHeadlines.slice(0, 3),
+    ...cryptoHeadlines.slice(0, 3)
+  ].join('||');
   return `${sPart}##${fPart}##${hPart}`;
 }
 
@@ -708,7 +712,6 @@ function safeParseGeminiJson(rawText = '') {
   try {
     return JSON.parse(cleaned);
   } catch (_) {
-    // Reparo leve caso algum par de propriedades tenha ficado sem vírgula
     const repaired = cleaned
       .replace(/("\s*)(")/g, '$1, $2')
       .replace(/(\d\s*)(")/g, '$1, $2')
@@ -788,16 +791,17 @@ async function runCombinedGeminiRanking(topStocks15, topFiis12, stockHeadlines, 
 
   const indexedStockHeadlines = stockHeadlines.slice(0, 6).map((h, i) => `[${i}] ${h}`);
   const indexedFiiHeadlines = fiiHeadlines.slice(0, 4).map((h, i) => `[${i}] ${h}`);
+  const indexedCryptoHeadlines = cryptoHeadlines.slice(0, 5).map((h, i) => `[${i}] ${h}`);
 
   const prompt = [
-    'Cruze ACOES e FIIS com as manchetes numeradas (ticker + setor/segmento).',
-    'Atribua d entre -3 e +3 quando houver impacto direto ou setorial/macro (juros/fiscal/Ibovespa/dividendos). h=indice da manchete. r=motivo curto sem aspas duplas.',
-    'Responda SOMENTE JSON valido em uma linha sem markdown e sem aspas duplas dentro dos textos: {"acoes":[{"s":"","d":0,"h":0,"r":""}],"fiis":[{"s":"","d":0,"h":0,"r":""}],"dt":{"BTC":"","ETH":"","SOL":""}}',
+    'Cruze ACOES, FIIS e CRIPTO com as manchetes numeradas.',
+    'Atribua d (-3 a +3), h (indice da manchete usada, ou -1 se nenhuma) e r (motivo curto sem aspas duplas). Preencha dt obrigatoriamente para BTC, ETH, SOL, XRP, BNB e DOGE usando o contexto direto ou macro/setorial de CRIPTO_NEWS.',
+    'Responda SOMENTE JSON valido em uma linha sem markdown: {"acoes":[{"s":"","d":0,"h":0,"r":""}],"fiis":[{"s":"","d":0,"h":0,"r":""}],"dt":{"BTC":{"d":0,"h":0,"r":""},"ETH":{"d":0,"h":0,"r":""},"SOL":{"d":0,"h":0,"r":""},"XRP":{"d":0,"h":0,"r":""},"BNB":{"d":0,"h":0,"r":""},"DOGE":{"d":0,"h":0,"r":""}}}',
     'B3_NEWS:', JSON.stringify(indexedStockHeadlines),
     'ACOES:', JSON.stringify(compactStocks),
     'FII_NEWS:', JSON.stringify(indexedFiiHeadlines),
     'FIIS:', JSON.stringify(compactFiis),
-    'CRIPTO_NEWS:', JSON.stringify(cryptoHeadlines.slice(0, 2))
+    'CRIPTO_NEWS:', JSON.stringify(indexedCryptoHeadlines)
   ].join('\n');
 
   const modelTimeouts = [8500];
@@ -1037,8 +1041,27 @@ function buildDayTradeSetups(topStocks, cryptoQuotes, cryptoHeadlines, cryptoNot
     const chgLabel = formatSignedPct(chg);
 
     const dtBase = Math.max(74, 88 - index * 2);
-    const aiNote = cryptoNotes && cryptoNotes[cq.code] ? String(cryptoNotes[cq.code]).trim() : null;
-    const aiDelta = aiNote ? (isShort ? -1 : 2) : 0;
+    const rawAi = cryptoNotes ? cryptoNotes[cq.code] : null;
+    const aiObj = rawAi && typeof rawAi === 'object' ? rawAi : null;
+    const aiNote = aiObj?.r
+      ? String(aiObj.r).trim()
+      : (typeof rawAi === 'string' && rawAi.trim() ? rawAi.trim() : null);
+
+    let aiDelta = 0;
+    if (aiObj && aiObj.d !== undefined) {
+      aiDelta = Math.max(-3, Math.min(3, Math.round(Number(aiObj.d || 0))));
+    } else if (aiNote) {
+      aiDelta = isShort ? -1 : 2;
+    }
+
+    const aiHeadline = aiObj ? resolveHeadlineReference(aiObj.h, cryptoHeadlines) : null;
+    const directCryptoHeadline = aiDelta !== 0
+      ? (aiHeadline || findMatchingHeadline(cq.code, cq.name, cryptoHeadlines))
+      : null;
+
+    if (aiDelta !== 0 && !directCryptoHeadline) {
+      aiDelta = 0;
+    }
 
     const { targetPctNum, stopPctNum, targetReason } = computeDynamicTradeTargets({
       isShort,
@@ -1054,10 +1077,7 @@ function buildDayTradeSetups(topStocks, cryptoQuotes, cryptoHeadlines, cryptoNot
     const targetPrice = price * (isShort ? (1 - targetPctNum / 100) : (1 + targetPctNum / 100));
     const stopPrice = price * (isShort ? (1 + stopPctNum / 100) : (1 - stopPctNum / 100));
 
-    const dtFinal = Math.min(96, dtBase + Math.abs(aiDelta));
-    const directCryptoHeadline = aiDelta !== 0
-      ? findMatchingHeadline(cq.code, cq.name, cryptoHeadlines)
-      : null;
+    const dtFinal = Math.max(68, Math.min(96, dtBase + aiDelta));
     const deltaTag = aiDelta >= 0 ? `+${aiDelta}` : `${aiDelta}`;
 
     return {
@@ -1182,7 +1202,7 @@ export default async function handler(req, res) {
     .sort((a, b) => compareByScoreThenLiquidity(a, b, 'baseScore'))
     .slice(0, 12);
 
-  const currentFingerprint = buildMarketFingerprint(top15Stocks, top12Fiis, headlines, fiiHeadlines);
+  const currentFingerprint = buildMarketFingerprint(top15Stocks, top12Fiis, headlines, fiiHeadlines, cryptoHeadlines);
   const now = Date.now();
   if (
     lastRadarSnapshot.payload &&
