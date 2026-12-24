@@ -1800,7 +1800,9 @@
               formulaText: bd.formulaText || 'Base 64 | Range 24h + Fluxo + Notícias Cripto',
               graphicCriteria: bd.graphicCriteria || '',
               aiReason: bd.aiReason || null,
-              matchedHeadline: bd.matchedHeadline || null
+              matchedHeadline: bd.matchedHeadline || null,
+              relatedHeadlines: Array.isArray(bd.relatedHeadlines) ? bd.relatedHeadlines : [],
+              relatedNewsCount: bd.relatedNewsCount || 0
             };
           })
         : [
@@ -1859,7 +1861,7 @@
                 <div><strong>Fórmula do Score:</strong> ${d.formulaText}</div>
                 <div style="margin-top:4px;"><strong>Critérios Gráficos:</strong> ${d.graphicCriteria}</div>
                 ${d.aiReason ? `<div style="margin-top:4px;"><strong>Contexto IA:</strong> ${d.aiReason}</div>` : ''}
-                ${d.matchedHeadline ? `<div style="margin-top:4px;color:var(--text-muted);"><strong>Notícia vinculada:</strong> ${d.matchedHeadline}</div>` : `<div style="margin-top:4px;color:var(--text-muted);"><strong>Notícia vinculada:</strong> Nenhuma manchete específica impactando o ticker hoje (+0 pts).</div>`}
+                ${d.matchedHeadline ? `<div style="margin-top:4px;color:var(--text-muted);"><strong>Notícia(s) relacionada(s) (${d.relatedNewsCount || 1}):</strong>${(d.relatedHeadlines && d.relatedHeadlines.length ? d.relatedHeadlines : [d.matchedHeadline]).map(title => `<div style="margin-top:3px;">• ${title}</div>`).join('')}</div>` : `<div style="margin-top:4px;color:var(--text-muted);"><strong>Notícias relacionadas:</strong> Nenhuma manchete direta identificada para este ativo nas notícias disponíveis.</div>`}
               </div>
             </details>
           </div>
