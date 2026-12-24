@@ -350,6 +350,44 @@ function findMatchingHeadline(symbol, name, headlines) {
   return null;
 }
 
+// Correspondências explícitas evitam que notícias de uma criptomoeda sejam
+// atribuídas a outra apenas porque ambas aparecem em manchetes sobre cripto.
+const CRYPTO_NEWS_ALIASES = {
+  BTC: ['bitcoin', 'btc', 'xbt'],
+  ETH: ['ethereum', 'ether', 'eth'],
+  SOL: ['solana'],
+  XRP: ['xrp', 'ripple'],
+  BNB: ['bnb', 'binance coin'],
+  DOGE: ['dogecoin', 'doge'],
+  ADA: ['cardano', 'ada'],
+  LINK: ['chainlink'],
+  AVAX: ['avalanche', 'avax'],
+  DOT: ['polkadot', 'dot']
+};
+
+function normalizeNewsText(value = '') {
+  return String(value)
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+}
+
+function headlineMentionsCrypto(symbol, headline) {
+  const aliases = CRYPTO_NEWS_ALIASES[String(symbol || '').toUpperCase()] || [];
+  const normalized = normalizeNewsText(headline);
+  return aliases.some(alias => {
+    const term = normalizeNewsText(alias).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return new RegExp(`\\b${term}\\b`, 'i').test(normalized);
+  });
+}
+
+function findCryptoRelatedHeadlines(symbol, headlines = []) {
+  if (!Array.isArray(headlines)) return [];
+  return headlines
+    .filter(title => typeof title === 'string' && headlineMentionsCrypto(symbol, title))
+    .slice(0, 5);
+}
+
 function evaluateStockCandidate(raw, headlines) {
   const symbol = String(raw.stock || raw.symbol || '').toUpperCase();
   const name = raw.name || raw.shortName || symbol;
@@ -596,7 +634,7 @@ function buildMarketFingerprint(topStocks, topFiis, stockHeadlines, fiiHeadlines
   const hPart = [
     ...stockHeadlines.slice(0, 4),
     ...fiiHeadlines.slice(0, 3),
-    ...cryptoHeadlines.slice(0, 3)
+    ...cryptoHeadlines
   ].join('||');
   return `${sPart}##${fPart}##${hPart}`;
 }
@@ -791,7 +829,7 @@ async function runCombinedGeminiRanking(topStocks15, topFiis12, stockHeadlines, 
 
   const indexedStockHeadlines = stockHeadlines.slice(0, 6).map((h, i) => `[${i}] ${h}`);
   const indexedFiiHeadlines = fiiHeadlines.slice(0, 4).map((h, i) => `[${i}] ${h}`);
-  const indexedCryptoHeadlines = cryptoHeadlines.slice(0, 5).map((h, i) => `[${i}] ${h}`);
+  const indexedCryptoHeadlines = cryptoHeadlines.map((h, i) => `[${i}] ${h}`);
 
   const prompt = [
     'Cruze ACOES, FIIS e CRIPTO com as manchetes numeradas.',
@@ -1054,14 +1092,26 @@ function buildDayTradeSetups(topStocks, cryptoQuotes, cryptoHeadlines, cryptoNot
       aiDelta = isShort ? -1 : 2;
     }
 
-    const aiHeadline = aiObj ? resolveHeadlineReference(aiObj.h, cryptoHeadlines) : null;
-    const directCryptoHeadline = aiDelta !== 0
-      ? (aiHeadline || findMatchingHeadline(cq.code, cq.name, cryptoHeadlines))
+    const aiHeadlineRef = aiObj ? resolveHeadlineReference(aiObj.h, cryptoHeadlines) : null;
+    const directMatches = findCryptoRelatedHeadlines(cq.code, cryptoHeadlines);
+    // Aceita a referência da IA somente se a manchete realmente mencionar este ativo.
+    const aiHeadline = aiHeadlineRef && headlineMentionsCrypto(cq.code, aiHeadlineRef)
+      ? aiHeadlineRef
       : null;
+    // A associação é independente do ajuste de pontos: notícia encontrada não
+    // desaparece só porque a IA concluiu que seu impacto no Score é neutro.
+    const directCryptoHeadline = aiHeadline || directMatches[0] || null;
 
-    if (aiDelta !== 0 && !directCryptoHeadline) {
+    if (aiDelta !== 0 && !aiHeadline) {
+      // Não aplica ajuste calculado sobre manchete não validada para este ativo.
       aiDelta = 0;
     }
+
+    const cryptoNewsReason = directMatches.length > 0
+      ? (aiDelta !== 0
+          ? (aiNote || `A IA identificou impacto em notícia diretamente relacionada a ${cq.name}.`)
+          : `Encontrada(s) ${directMatches.length} notícia(s) diretamente relacionada(s) a ${cq.name}; nenhum ajuste foi aplicado sem uma referência de impacto validada pela IA.`)
+      : (aiNote || `Nenhuma notícia direta sobre ${cq.name} foi identificada nas manchetes disponíveis.`);
 
     const { targetPctNum, stopPctNum, targetReason } = computeDynamicTradeTargets({
       isShort,
@@ -1102,8 +1152,10 @@ function buildDayTradeSetups(topStocks, cryptoQuotes, cryptoHeadlines, cryptoNot
         graphicCriteria: isShort
           ? `Leitura 24h de SHORT com variação de ${chgLabel}, posição a ${rangePos}% do range e ${targetReason}.`
           : `Leitura 24h de LONG com variação de ${chgLabel}, posição a ${rangePos}% do range e ${targetReason}.`,
-        aiReason: aiNote || 'Fluxo contínuo 24/7 monitorado pelo radar multi-fator.',
-        matchedHeadline: directCryptoHeadline
+        aiReason: cryptoNewsReason || 'Fluxo contínuo 24/7 monitorado pelo radar multi-fator.',
+        matchedHeadline: directCryptoHeadline,
+        relatedHeadlines: directMatches,
+        relatedNewsCount: directMatches.length
       }
     };
   });
