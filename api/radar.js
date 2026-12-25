@@ -1,5 +1,8 @@
+// Modelos disponíveis como fallback: prioriza Flash Lite e tenta Flash se houver instabilidade.
 const GEMINI_MODELS = [
-  'gemini-3.5-flash-lite'
+  'gemini-2.5-flash-lite',
+  'gemini-2.5-flash',
+  'gemini-2.0-flash'
 ];
 
 const AI_CACHE_TTL_MS = 20 * 60 * 1000;
@@ -252,7 +255,7 @@ async function fetchGoogleRssHeadlines(queriesList, category, fallbackList, maxA
     queriesList.map(async q => {
       try {
         const rssUrl = `https://news.google.com/rss/search?q=${encodeURIComponent(q)}&hl=pt-BR&gl=BR&ceid=BR:pt-419`;
-        const res = await fetchWithTimeout(rssUrl, {}, 1000);
+        const res = await fetchWithTimeout(rssUrl, {}, 4000);
         if (!res.ok) return [];
         const xml = await res.text();
         return parseRssItemsWithRecency(xml, category, maxAgeHours, maxItems);
@@ -272,7 +275,11 @@ async function fetchGoogleRssHeadlines(queriesList, category, fallbackList, maxA
     if (collected.length >= maxItems) break;
   }
 
-  return collected.length >= 2 ? collected : fallbackList;
+  // Preserva manchetes reais mesmo quando a fonte retorna apenas uma;
+  // completa com fallback somente para evitar painel vazio.
+  return collected.length >= 2
+    ? collected
+    : [...collected, ...fallbackList.filter(title => !collected.includes(title))].slice(0, maxItems);
 }
 
 function compareByScoreThenLiquidity(a, b, scoreKey = 'finalScore') {
@@ -586,7 +593,7 @@ async function fetchBrapiQuotesRaw(token) {
       ? `https://brapi.dev/api/quote/list?sortBy=volume&sortOrder=desc&limit=120&token=${encodeURIComponent(token)}`
       : `https://brapi.dev/api/quote/list?sortBy=volume&sortOrder=desc&limit=120`;
 
-    const res = await fetchWithTimeout(listUrl, {}, 1000);
+    const res = await fetchWithTimeout(listUrl, {}, 3500);
     if (res.ok) {
       const data = await res.json();
       const rows = Array.isArray(data.stocks) ? data.stocks : [];
@@ -735,26 +742,29 @@ function applyAiAdjustmentsToList(candidates, aiItems, prevAdjustmentsMap, prevO
 
 function safeParseGeminiJson(rawText = '') {
   const withoutFences = String(rawText)
-    .replace(/```json\s*/gi, '')
-    .replace(/```\s*/g, '')
+    .replace(/```(?:json)?\\s*/gi, '')
+    .replace(/```/g, '')
     .trim();
 
-  const jsonMatch = withoutFences.match(/\{[\s\S]*\}/);
-  if (!jsonMatch) return null;
+  // Primeiro tenta o conteúdo integral; depois, apenas o primeiro objeto JSON.
+  try {
+    const parsed = JSON.parse(withoutFences);
+    return parsed && typeof parsed === 'object' ? parsed : null;
+  } catch (_) {}
 
-  let cleaned = jsonMatch[0]
-    .replace(/[\u201C\u201D]/g, "'")
-    .replace(/,\s*([}\]])/g, '$1')
-    .replace(/[\r\n\t]+/g, ' ');
+  const firstBrace = withoutFences.indexOf('{');
+  const lastBrace = withoutFences.lastIndexOf('}');
+  if (firstBrace < 0 || lastBrace <= firstBrace) return null;
+
+  const candidate = withoutFences.slice(firstBrace, lastBrace + 1)
+    .replace(/[\\u201C\\u201D]/g, '"')
+    .replace(/,\\s*([}\\]])/g, '$1');
 
   try {
-    return JSON.parse(cleaned);
+    const parsed = JSON.parse(candidate);
+    return parsed && typeof parsed === 'object' ? parsed : null;
   } catch (_) {
-    const repaired = cleaned
-      .replace(/("\s*)(")/g, '$1, $2')
-      .replace(/(\d\s*)(")/g, '$1, $2')
-      .replace(/(}\s*)(\{)/g, '$1, $2');
-    return JSON.parse(repaired);
+    return null;
   }
 }
 
@@ -842,7 +852,7 @@ async function runCombinedGeminiRanking(topStocks15, topFiis12, stockHeadlines, 
     'CRIPTO_NEWS:', JSON.stringify(indexedCryptoHeadlines)
   ].join('\n');
 
-  const modelTimeouts = [8500];
+  const modelTimeouts = [12000, 10000, 9000];
   let lastErrorTag = 'Timeout';
 
   for (let i = 0; i < GEMINI_MODELS.length; i++) {
@@ -859,7 +869,8 @@ async function runCombinedGeminiRanking(topStocks15, topFiis12, stockHeadlines, 
             contents: [{ parts: [{ text: prompt }] }],
             generationConfig: {
               temperature: 0.1,
-              maxOutputTokens: 650
+              maxOutputTokens: 900,
+              responseMimeType: 'application/json'
             }
           })
         },
@@ -1110,7 +1121,7 @@ function buildDayTradeSetups(topStocks, cryptoQuotes, cryptoHeadlines, cryptoNot
     const cryptoNewsReason = directMatches.length > 0
       ? (aiDelta !== 0
           ? (aiNote || `A IA identificou impacto em notícia diretamente relacionada a ${cq.name}.`)
-          : `Encontrada(s) ${directMatches.length} notícia(s) diretamente relacionada(s) a ${cq.name}; nenhum ajuste foi aplicado sem uma referência de impacto validada pela IA.`)
+          : `Encontrada(s) ${directMatches.length} notícia(s) diretamente relacionada(s) a ${cq.name}; o Score permaneceu neutro porque não houve impacto direcional validado pela IA.`)
       : (aiNote || `Nenhuma notícia direta sobre ${cq.name} foi identificada nas manchetes disponíveis.`);
 
     const { targetPctNum, stopPctNum, targetReason } = computeDynamicTradeTargets({
@@ -1167,7 +1178,7 @@ async function fetchCryptoQuotes() {
   try {
     const ids = CRYPTO_UNIVERSE.map(c => c.id).join(',');
     const url = `https://api.coingecko.com/api/v3/simple/price?ids=${encodeURIComponent(ids)}&vs_currencies=usd&include_24hr_change=true`;
-    const res = await fetchWithTimeout(url, {}, 1000);
+    const res = await fetchWithTimeout(url, {}, 3500);
     if (res.ok) {
       const data = await res.json();
       return CRYPTO_UNIVERSE.map(c => {
@@ -1227,12 +1238,14 @@ export default async function handler(req, res) {
     ),
     fetchGoogleRssHeadlines(
       [
-        '"Bitcoin" OR "criptomoedas" OR "Ethereum" mercado cripto when:2d',
-        '"Bitcoin" OR "Solana" OR "XRP" OR "ETF" criptomoedas when:2d'
+        '"Bitcoin" OR "BTC" mercado Bitcoin cripto when:3d',
+        '"Ethereum" OR "ETH" mercado cripto when:3d',
+        '"Solana" OR "SOL" OR "XRP" OR "BNB" criptomoedas when:3d',
+        'ETF cripto OR regulação cripto OR mercado de criptomoedas when:3d'
       ],
       'crypto',
       FALLBACK_CRYPTO_HEADLINES,
-      48,
+      72,
       15
     ),
     fetchCryptoQuotes(),
